@@ -28,6 +28,34 @@
   --color-study: var(--study);
   --color-study-foreground: var(--study-foreground);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-muted: var(--primary-muted);
+  --color-primary-muted-foreground: var(--primary-muted-foreground);
+  --color-success-solid: var(--success-solid);
+  --color-success-muted: var(--success-muted);
+  --color-success-muted-foreground: var(--success-muted-foreground);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-destructive-muted-foreground: var(--destructive-muted-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-work-muted: var(--work-muted);
+  --color-work-muted-foreground: var(--work-muted-foreground);
+  --color-study-muted: var(--study-muted);
+  --color-study-muted-foreground: var(--study-muted-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-elevated: var(--shadow-elevated);
+  --shadow-overlay: var(--shadow-overlay);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --radius-sm: calc(var(--radius) * 0.5);
@@ -36,6 +64,29 @@
   --radius-xl: calc(var(--radius) * 2);
   --radius-2xl: calc(var(--radius) * 3);
   --radius-3xl: calc(var(--radius) * 4);
+
+  /* type scale */
+  --text-display: 2.25rem;
+  --text-display--line-height: 2.5rem;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 600;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 600;
+  --text-heading: 0.9375rem;
+  --text-heading--line-height: 1.375rem;
+  --text-heading--letter-spacing: -0.01em;
+  --text-heading--font-weight: 600;
+  --text-caption: 0.6875rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0.04em;
+  --text-caption--font-weight: 500;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 /* ─── Design Tokens ─────────────────────────────────────────── */
@@ -57,6 +108,11 @@
   --popover-foreground: #f4f4f6;
 
   --surface: #16161c;
+  --surface-elevated: #18181f;
+
+  --shadow-soft: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-elevated: 0 4px 16px -4px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-overlay: 0 16px 48px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
 
   --muted: #1d1d24;
   --muted-foreground: #a1a1aa;
@@ -134,6 +190,11 @@
   --popover-foreground: #18181b;
 
   --surface: #eeeef2;
+  --surface-elevated: #ffffff;
+
+  --shadow-soft: 0 1px 2px 0 rgb(24 24 27 / 0.05);
+  --shadow-elevated: 0 4px 16px -4px rgb(24 24 27 / 0.1), 0 0 0 1px rgb(24 24 27 / 0.04);
+  --shadow-overlay: 0 16px 48px -12px rgb(24 24 27 / 0.2), 0 0 0 1px rgb(24 24 27 / 0.06);
 
   --muted: #e6e6ec;
   --muted-foreground: #5b5b66;
@@ -214,6 +275,37 @@
     0 1px 2px -1px rgba(0, 0, 0, 0.04);
 }
 
+/* ─── Utilities ─────────────────────────────────────────────── */
+@utility shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted) 0%,
+    var(--accent) 50%,
+    var(--muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Tauri drag region for the custom titlebar */
+@utility drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+@utility no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ─── Horizontal Carousel (mobile list pattern) ───────────────── */
 .carousel-x {
   display: flex;
@@ -242,6 +334,7 @@ body {
   font-family: var(--font-sans), var(--font-mono), "JetBrains Mono", system-ui, sans-serif;
   width: 100vw;
   height: 100vh;
+  font-feature-settings: "cv11", "ss01";
   overflow: hidden;
   margin: 0;
   -webkit-font-smoothing: antialiased;

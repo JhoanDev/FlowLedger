@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { SettingsProvider } from "@/providers/settings-provider";
 import { I18nProvider } from "@/providers/i18n-provider";
 import { CommandPaletteProvider } from "@/providers/command-palette-provider";
+import { MotionProvider } from "@/providers/motion-provider";
 import { GlobalLoader } from "@/components/layout/global-loader";
 import "./globals.css";
 
@@ -31,6 +32,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <MotionProvider>
         <I18nProvider>
           <SettingsProvider>
             <CommandPaletteProvider>
@@ -39,6 +41,7 @@ export default function RootLayout({
             </CommandPaletteProvider>
           </SettingsProvider>
         </I18nProvider>
+        </MotionProvider>
       </body>
     </html>
   );
