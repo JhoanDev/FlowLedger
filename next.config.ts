@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
 
+// GitHub Pages serves the site under /<repo-name>. In Actions, GITHUB_REPOSITORY
+// is "owner/repo", so the path follows the repository name even if it is renamed.
+const repoName = process.env.GITHUB_REPOSITORY?.split("/")[1] || "FlowLedger";
+const pagesBasePath = `/${repoName}`;
+
 const nextConfig: NextConfig = {
   output: "export",
   images: {
@@ -10,11 +15,11 @@ const nextConfig: NextConfig = {
   // basePath and assetPrefix are only needed for GitHub Pages.
   // When building for Tauri, these must be empty.
   ...(isGitHubPages && {
-    basePath: "/FlowState",
-    assetPrefix: "/FlowState",
+    basePath: pagesBasePath,
+    assetPrefix: pagesBasePath,
   }),
   env: {
-    NEXT_PUBLIC_BASE_PATH: isGitHubPages ? "/FlowState" : "",
+    NEXT_PUBLIC_BASE_PATH: isGitHubPages ? pagesBasePath : "",
   },
 };
 

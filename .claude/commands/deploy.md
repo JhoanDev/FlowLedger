@@ -1,6 +1,6 @@
 # Deploy & Release Rules
 
-Diretrizes para versionamento, build de produção e deploy do FlowState.
+Diretrizes para versionamento, build de produção e deploy do FlowLedger.
 
 ## 1. Regra Geral
 
@@ -66,6 +66,6 @@ npx tauri build                           # Empacota desktop (.deb, .AppImage)
 
 ## 7. Ícones & CI
 
-- **Geração de Ícones:** `tauri icon public/flowstate-mark-light.svg`
+- **Geração de Ícones:** `tauri icon public/flowledger-mark-light.svg`
 - **CI Runners:** Linux deve rodar obrigatoriamente no `ubuntu-22.04`
   (compatibilidade). macOS/Windows usam runners mais recentes.

@@ -1,6 +1,6 @@
 use tauri::{Manager, State};
 
-use crate::database::DbPool;
+use crate::database::{DbPool, DB_FILE};
 use crate::models::AppSettings;
 
 fn read_setting(conn: &rusqlite::Connection, key: &str, default: &str) -> String {
@@ -80,7 +80,7 @@ pub fn export_data_vault(app: tauri::AppHandle, db: State<'_, DbPool>, path: Str
         .path()
         .app_data_dir()
         .map_err(|e| format!("Path error: {}", e))?;
-    let db_path = data_dir.join("flowstate.db");
+    let db_path = data_dir.join(DB_FILE);
 
     if !db_path.exists() {
         return Err("Database file not found".to_string());
@@ -99,11 +99,11 @@ pub fn import_data_vault(app: tauri::AppHandle, path: String) -> Result<bool, St
         .path()
         .app_data_dir()
         .map_err(|e| format!("Path error: {}", e))?;
-    let db_path = data_dir.join("flowstate.db");
+    let db_path = data_dir.join(DB_FILE);
 
     // Remove WAL files so they don't corrupt the new DB
-    let _ = fs::remove_file(data_dir.join("flowstate.db-wal"));
-    let _ = fs::remove_file(data_dir.join("flowstate.db-shm"));
+    let _ = fs::remove_file(data_dir.join(format!("{}-wal", DB_FILE)));
+    let _ = fs::remove_file(data_dir.join(format!("{}-shm", DB_FILE)));
 
     fs::copy(&path, &db_path).map_err(|e| format!("Import error: {}", e))?;
     

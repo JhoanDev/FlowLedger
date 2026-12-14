@@ -17,7 +17,7 @@ export const mockWeeklyGoals: WeeklyGoal[] = [
     type: "WORK",
     label: "",
     targetHours: 20,
-    projectId: 2, // FlowState App
+    projectId: 2, // FlowLedger App
     tagId: null,
     currentHours: 0,
     weekStart: "2026-03-16",
@@ -63,7 +63,7 @@ export const mockWeeklyGoals: WeeklyGoal[] = [
     type: "WORK",
     label: "",
     targetHours: 20,
-    projectId: 2, // FlowState App
+    projectId: 2, // FlowLedger App
     tagId: null,
     currentHours: 0,
     weekStart: "2026-03-09",
@@ -109,7 +109,7 @@ export const mockWeeklyGoals: WeeklyGoal[] = [
     type: "WORK",
     label: "",
     targetHours: 18,
-    projectId: 2, // FlowState App
+    projectId: 2, // FlowLedger App
     tagId: null,
     currentHours: 0,
     weekStart: "2026-03-02",
@@ -144,7 +144,7 @@ export const mockWeeklyGoals: WeeklyGoal[] = [
     type: "WORK",
     label: "",
     targetHours: 20,
-    projectId: 2, // FlowState App
+    projectId: 2, // FlowLedger App
     tagId: null,
     currentHours: 0,
     weekStart: "2026-02-23",
@@ -179,7 +179,7 @@ export const mockWeeklyGoals: WeeklyGoal[] = [
     type: "WORK",
     label: "",
     targetHours: 15,
-    projectId: 2, // FlowState App
+    projectId: 2, // FlowLedger App
     tagId: null,
     currentHours: 0,
     weekStart: "2026-02-16",

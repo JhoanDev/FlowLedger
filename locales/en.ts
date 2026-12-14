@@ -214,7 +214,7 @@ const en = {
 
     dataVault: "Data Vault",
     dataVaultDesc:
-      "FlowState operates entirely offline. Your data is stored locally on this machine. Backup your progress across devices safely.",
+      "FlowLedger operates entirely offline. Your data is stored locally on this machine. Backup your progress across devices safely.",
     export: "Export",
     exporting: "Exporting...",
     restore: "Restore",

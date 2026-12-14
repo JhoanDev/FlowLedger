@@ -29,7 +29,7 @@ export async function updateSettings(partialData: Partial<AppSettings>): Promise
 export async function exportDataVault(): Promise<boolean> {
   const path = await save({
     filters: [{ name: 'Database', extensions: ['db', 'sqlite'] }],
-    defaultPath: `flowstate-backup-${new Date().toISOString().split('T')[0]}.db`
+    defaultPath: `flowledger-backup-${new Date().toISOString().split('T')[0]}.db`
   });
   if (!path) return false;
   

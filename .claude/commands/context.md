@@ -1,10 +1,10 @@
-# FlowState Product Context
+# FlowLedger Product Context
 
 Visão geral do produto, arquitetura e tipos.
 
 ## 1. O que é & Stack
 
-- **FlowState:** App desktop local-first de produtividade. Diferencia
+- **FlowLedger:** App desktop local-first de produtividade. Diferencia
   **TRABALHO** (projetos) de **ESTUDO** (tags). Sem cloud, dados em SQLite.
 - **Stack:** Tauri v2, Rust (rusqlite), Next.js 16 (static export), React 19,
   Tailwind v4, Framer Motion, Lucide React, i18next, Geist Sans/Mono.

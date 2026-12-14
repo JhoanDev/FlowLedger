@@ -1,6 +1,6 @@
 # Frontend Rules (Next.js SSG + React + Tailwind v4)
 
-Diretrizes arquiteturais e visuais para a interface do FlowState.
+Diretrizes arquiteturais e visuais para a interface do FlowLedger.
 
 ## 1. Regras Arquiteturais & Service Layer
 

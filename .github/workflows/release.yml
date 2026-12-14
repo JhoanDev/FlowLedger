@@ -87,8 +87,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v${{ needs.get-version.outputs.version }}
-          releaseName: FlowState v${{ needs.get-version.outputs.version }}
-          releaseBody: "Release automática — FlowState v${{ needs.get-version.outputs.version }}"
+          releaseName: FlowLedger v${{ needs.get-version.outputs.version }}
+          releaseBody: "Release automática — FlowLedger v${{ needs.get-version.outputs.version }}"
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.rust_target }}

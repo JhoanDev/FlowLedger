@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "FlowState",
-  "version": "1.3.1",
-  "identifier": "com.flowstate.desktop",
+  "productName": "FlowLedger",
+  "version": "1.3.2",
+  "identifier": "com.flowledger.desktop",
   "build": {
     "frontendDist": "../out",
     "devUrl": "http://localhost:3000",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "FlowState",
+        "title": "FlowLedger",
         "width": 1280,
         "height": 800,
         "minWidth": 960,

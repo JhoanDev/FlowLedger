@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FlowState",
+  title: "FlowLedger",
   description: "Time tracking and productivity for developers",
 };
 

@@ -214,7 +214,7 @@ const ptBR = {
 
     dataVault: "Cofre de Dados",
     dataVaultDesc:
-      "O FlowState opera totalmente offline. Seus dados são armazenados localmente nesta máquina. Faça backup do seu progresso com segurança.",
+      "O FlowLedger opera totalmente offline. Seus dados são armazenados localmente nesta máquina. Faça backup do seu progresso com segurança.",
     export: "Exportar",
     exporting: "Exportando...",
     restore: "Restaurar",

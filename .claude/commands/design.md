@@ -1,6 +1,6 @@
-# FlowState Design System
+# FlowLedger Design System
 
-Fonte de verdade visual e arquitetural da interface do FlowState.
+Fonte de verdade visual e arquitetural da interface do FlowLedger.
 
 ## 1. Princípios & Stack
 

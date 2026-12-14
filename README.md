@@ -1,9 +1,9 @@
 <!-- markdownlint-disable-file MD013 -->
 <p align="center">
-  <img src="public/flowstate-mark-mono.svg" alt="FlowState Logo" width="80" />
+  <img src="public/flowledger-mark-mono.svg" alt="FlowLedger Logo" width="80" />
 </p>
 
-<h1 align="center">FlowState</h1>
+<h1 align="center">FlowLedger</h1>
 
 <p align="center">
   <strong>Rastreador de produtividade desktop para desenvolvedores que levam seu ofício a sério.</strong>
@@ -21,14 +21,14 @@
 </p>
 
 > **Quer experimentar agora mesmo?**  
-> Acesse a versão web de demonstração com dados mockados em: [**jhoandev.github.io/FlowState**](https://jhoandev.github.io/FlowState/).  
+> Acesse a versão web de demonstração com dados mockados em: [**jhoandev.github.io/FlowLedger**](https://jhoandev.github.io/FlowLedger/).  
 > Nela você pode testar a interface de usuário, simular cronômetros de foco, gerenciar projetos e tags fictícios, planejar metas e explorar todo o painel de métricas diretamente no seu navegador, sem precisar compilar ou instalar nada localmente.
 
 ---
 
 ## Sobre
 
-FlowState é uma **aplicação desktop local-first** construída para
+FlowLedger é uma **aplicação desktop local-first** construída para
 desenvolvedores e estudantes que querem entender e melhorar como gastam seu
 tempo de trabalho profundo. Ele separa sessões de **TRABALHO** (baseadas em
 projetos) de sessões de **ESTUDO** (baseadas em tags), oferecendo insights
@@ -170,8 +170,8 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
 ### Instalação
 
 ```bash
-git clone https://github.com/jhoanoliveira/FlowState.git
-cd FlowState
+git clone https://github.com/jhoanoliveira/FlowLedger.git
+cd FlowLedger
 npm install
 ```
 
@@ -204,7 +204,7 @@ src-tauri/target/release/bundle/
 ## Estrutura do Projeto
 
 ```text
-FlowState/
+FlowLedger/
 ├── app/                    # Páginas do Next.js App Router
 │   ├── page.tsx            #   Dashboard
 │   ├── session/            #   Temporizador e registro manual

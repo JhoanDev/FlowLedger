@@ -38,13 +38,13 @@ export function GlobalLoader() {
           >
             <div className="relative w-28 h-28 rounded-3xl overflow-hidden border border-border/50 emissive-border flex items-center justify-center p-5">
               <img 
-                src={`${basePath}/flowstate-mark-light.svg`} 
-                alt="FlowState Logo" 
+                src={`${basePath}/flowledger-mark-light.svg`} 
+                alt="FlowLedger Logo" 
                 className="w-full h-full object-contain block dark:hidden" 
               />
               <img 
-                src={`${basePath}/flowstate-mark-dark.svg`} 
-                alt="FlowState Logo" 
+                src={`${basePath}/flowledger-mark-dark.svg`} 
+                alt="FlowLedger Logo" 
                 className="w-full h-full object-contain hidden dark:block" 
               />
             </div>
@@ -55,7 +55,7 @@ export function GlobalLoader() {
                transition={{ delay: 0.2, duration: 0.4 }}
                className="flex flex-col items-center gap-2"
             >
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">FlowState</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">FlowLedger</h1>
               
               <div className="flex items-center gap-2 mt-2">
                 {[0, 1, 2].map((i) => (

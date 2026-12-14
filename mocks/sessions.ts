@@ -944,7 +944,7 @@ export const mockSessions: Session[] = [
 // STUDY sessions get subject/topic tags.
 
 export const mockSessionTags: SessionTag[] = [
-  // Session 1: FlowState App → React, Next.js
+  // Session 1: FlowLedger App → React, Next.js
   { sessionId: 1, tagId: 1 },
   { sessionId: 1, tagId: 3 },
   // Session 2: Study → Algorithms, Competitive Programming
@@ -953,24 +953,24 @@ export const mockSessionTags: SessionTag[] = [
   // Session 3: DevBlog → Next.js, TypeScript
   { sessionId: 3, tagId: 3 },
   { sessionId: 3, tagId: 9 },
-  // Session 4: FlowState App → Rust
+  // Session 4: FlowLedger App → Rust
   { sessionId: 4, tagId: 2 },
   // Session 5: Study → Rust
   { sessionId: 5, tagId: 2 },
   // Session 6: ZAPAPI → Go
   { sessionId: 6, tagId: 4 },
-  // Session 7: FlowState App → React, Next.js
+  // Session 7: FlowLedger App → React, Next.js
   { sessionId: 7, tagId: 1 },
   { sessionId: 7, tagId: 3 },
   // Session 8: Study → Algorithms
   { sessionId: 8, tagId: 6 },
-  // Session 9: FlowState CLI → Rust
+  // Session 9: FlowLedger CLI → Rust
   { sessionId: 9, tagId: 2 },
   // Session 10: ZAPAPI → Go
   { sessionId: 10, tagId: 4 },
   // Session 11: Study → Rust
   { sessionId: 11, tagId: 2 },
-  // Session 12: FlowState App → React, Next.js, TypeScript
+  // Session 12: FlowLedger App → React, Next.js, TypeScript
   { sessionId: 12, tagId: 1 },
   { sessionId: 12, tagId: 3 },
   { sessionId: 12, tagId: 9 },
@@ -979,7 +979,7 @@ export const mockSessionTags: SessionTag[] = [
   // Session 14: Study → Algorithms, Competitive Programming
   { sessionId: 14, tagId: 6 },
   { sessionId: 14, tagId: 8 },
-  // Session 15: FlowState App → React, Next.js
+  // Session 15: FlowLedger App → React, Next.js
   { sessionId: 15, tagId: 1 },
   { sessionId: 15, tagId: 3 },
   // Session 16: ZAPAPI → Go
@@ -988,15 +988,15 @@ export const mockSessionTags: SessionTag[] = [
   { sessionId: 17, tagId: 5 },
   // Session 18: Study → Linux
   { sessionId: 18, tagId: 7 },
-  // Session 19: FlowState App → React, Next.js
+  // Session 19: FlowLedger App → React, Next.js
   { sessionId: 19, tagId: 1 },
   { sessionId: 19, tagId: 3 },
-  // Session 20: FlowState App → React, Next.js
+  // Session 20: FlowLedger App → React, Next.js
   { sessionId: 20, tagId: 1 },
   { sessionId: 20, tagId: 3 },
   // Session 21: ZAPAPI → Go (cancelled, but still has tags)
   { sessionId: 21, tagId: 4 },
-  // Session 22: FlowState CLI → Rust
+  // Session 22: FlowLedger CLI → Rust
   { sessionId: 22, tagId: 2 },
   // Session 23: Study → Algorithms, Competitive Programming
   { sessionId: 23, tagId: 6 },
@@ -1005,7 +1005,7 @@ export const mockSessionTags: SessionTag[] = [
   { sessionId: 24, tagId: 4 },
   // Session 25: Study → Docker
   { sessionId: 25, tagId: 10 },
-  // Session 26: FlowState App → React, Next.js, TypeScript
+  // Session 26: FlowLedger App → React, Next.js, TypeScript
   { sessionId: 26, tagId: 1 },
   { sessionId: 26, tagId: 3 },
   { sessionId: 26, tagId: 9 },
@@ -1021,20 +1021,20 @@ export const mockSessionTags: SessionTag[] = [
   { sessionId: 30, tagId: 4 },
   // Session 31: Study → Rust
   { sessionId: 31, tagId: 2 },
-  // Session 32: FlowState App → React, Next.js
+  // Session 32: FlowLedger App → React, Next.js
   { sessionId: 32, tagId: 1 },
   { sessionId: 32, tagId: 3 },
   // Session 33: Study → Algorithms, Competitive Programming
   { sessionId: 33, tagId: 6 },
   { sessionId: 33, tagId: 8 },
-  // Session 34: FlowState CLI → Rust
+  // Session 34: FlowLedger CLI → Rust
   { sessionId: 34, tagId: 2 },
   // Session 35: Study → Linux
   { sessionId: 35, tagId: 7 },
   // Session 36: Study → Algorithms, Competitive Programming
   { sessionId: 36, tagId: 6 },
   { sessionId: 36, tagId: 8 },
-  // Session 37: FlowState App → React, Next.js, TypeScript
+  // Session 37: FlowLedger App → React, Next.js, TypeScript
   { sessionId: 37, tagId: 1 },
   { sessionId: 37, tagId: 3 },
   { sessionId: 37, tagId: 9 },
@@ -1045,7 +1045,7 @@ export const mockSessionTags: SessionTag[] = [
   // Session 40: DevBlog → Next.js, TypeScript
   { sessionId: 40, tagId: 3 },
   { sessionId: 40, tagId: 9 },
-  // Session 41: FlowState App → React, Next.js
+  // Session 41: FlowLedger App → React, Next.js
   { sessionId: 41, tagId: 1 },
   { sessionId: 41, tagId: 3 },
   // Session 42: Study → TypeScript
@@ -1057,12 +1057,12 @@ export const mockSessionTags: SessionTag[] = [
   { sessionId: 45, tagId: 1 },
   // Session 46: Study → C++
   { sessionId: 46, tagId: 5 },
-  // Session 47: FlowState App → React, Next.js
+  // Session 47: FlowLedger App → React, Next.js
   { sessionId: 47, tagId: 1 },
   { sessionId: 47, tagId: 3 },
   // Session 48: Study → Docker
   { sessionId: 48, tagId: 10 },
-  // Session 49: FlowState App → React, Next.js
+  // Session 49: FlowLedger App → React, Next.js
   { sessionId: 49, tagId: 1 },
   { sessionId: 49, tagId: 3 },
   // Session 50: Study → Algorithms, Competitive Programming
@@ -1070,15 +1070,15 @@ export const mockSessionTags: SessionTag[] = [
   { sessionId: 50, tagId: 8 },
   // Session 51: ZAPAPI → Go
   { sessionId: 51, tagId: 4 },
-  // Session 52: FlowState CLI → Rust
+  // Session 52: FlowLedger CLI → Rust
   { sessionId: 52, tagId: 2 },
   // Session 53: Study → Rust
   { sessionId: 53, tagId: 2 },
-  // Session 54: FlowState App → React, Next.js, TypeScript
+  // Session 54: FlowLedger App → React, Next.js, TypeScript
   { sessionId: 54, tagId: 1 },
   { sessionId: 54, tagId: 3 },
   { sessionId: 54, tagId: 9 },
-  // Session 55: FlowState App → React, Next.js, TypeScript
+  // Session 55: FlowLedger App → React, Next.js, TypeScript
   { sessionId: 55, tagId: 1 },
   { sessionId: 55, tagId: 3 },
   { sessionId: 55, tagId: 9 },

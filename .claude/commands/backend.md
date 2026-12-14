@@ -1,6 +1,6 @@
 # Backend Rules — Tauri v2 + Rust + SQLite
 
-Diretrizes para o backend Rust do FlowState. Siga estes padrões ao adicionar
+Diretrizes para o backend Rust do FlowLedger. Siga estes padrões ao adicionar
 ou modificar funcionalidades.
 
 ## 1. Estrutura de Módulos

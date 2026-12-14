@@ -1,4 +1,4 @@
-# FlowState Database Schema
+# FlowLedger Database Schema
 
 SQLite local-first, gerenciado via `rusqlite` (bundled). Migrations rodam
 no setup.

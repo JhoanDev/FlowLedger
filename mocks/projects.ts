@@ -3,14 +3,14 @@ import type { Project } from "@/types";
 export const mockProjects: Project[] = [
   {
     id: 1,
-    name: "FlowState CLI",
+    name: "FlowLedger CLI",
     color: "#8b5cf6",
     archived: false,
     createdAt: "2026-01-15T10:00:00Z",
   },
   {
     id: 2,
-    name: "FlowState App",
+    name: "FlowLedger App",
     color: "#3b82f6",
     archived: false,
     createdAt: "2026-01-20T10:00:00Z",

@@ -1,6 +1,6 @@
 # Backend Testing — Rust + SQLite (in-memory)
 
-Diretrizes para escrever e rodar testes unitários no backend Rust do FlowState.
+Diretrizes para escrever e rodar testes unitários no backend Rust do FlowLedger.
 Testes apenas no Rust. Sem testes frontend.
 
 ## Como rodar

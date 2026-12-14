@@ -94,20 +94,20 @@ export function Sidebar({ className, onNavClick, layoutIdPrefix = "desktop" }: {
       {/* Logo */}
       <div className="flex h-[72px] items-center gap-3.5 px-7">
         <img
-          src={`${basePath}/flowstate-mark-light.svg`}
-          alt="FlowState Logo"
+          src={`${basePath}/flowledger-mark-light.svg`}
+          alt="FlowLedger Logo"
           width={36}
           height={36}
           className="shrink-0 block dark:hidden"
         />
         <img
-          src={`${basePath}/flowstate-mark-dark.svg`}
-          alt="FlowState Logo"
+          src={`${basePath}/flowledger-mark-dark.svg`}
+          alt="FlowLedger Logo"
           width={36}
           height={36}
           className="shrink-0 hidden dark:block"
         />
-        <span className="text-base font-bold tracking-tight truncate">FlowState</span>
+        <span className="text-base font-bold tracking-tight truncate">FlowLedger</span>
       </div>
 
       {/* Command Palette trigger */}
