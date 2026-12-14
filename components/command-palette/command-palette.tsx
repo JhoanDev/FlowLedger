@@ -4,30 +4,34 @@ import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import {
-  LayoutDashboard,
-  Target,
-  Folder,
-  Flame,
-  BookOpen,
-  Settings,
-  Play,
-  Sun,
-  Moon,
-  Search,
   ArrowRight,
+  BookOpen,
+  ClipboardList,
   Command,
+  Flame,
+  Folder,
+  GraduationCap,
+  LayoutDashboard,
+  Moon,
+  Play,
+  Search,
+  Settings,
+  Sun,
+  Target,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { useSettings } from "@/providers/settings-provider";
+import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
-import { useTranslation } from "react-i18next";
+import { duration, ease } from "@/lib/motion";
+import { requestSessionIntent } from "@/lib/session-intent";
 
 interface CommandItem {
   id: string;
   group: "navigation" | "actions";
   label: string;
   icon: React.ElementType;
-  shortcut?: string;
   action: () => void;
 }
 
@@ -38,11 +42,17 @@ function highlight(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-primary/25 text-primary rounded-sm px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="rounded-sm bg-primary/20 px-0.5 text-foreground">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );
 }
+
+/** Resolved theme right now (prerender-safe). */
+const isDarkNow = () => typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+
+/** Accent-insensitive match ("sessao" finds "Sessão"). */
+const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 export function CommandPalette() {
   const { isOpen, close } = useCommandPalette();
@@ -53,18 +63,23 @@ export function CommandPalette() {
   const [activeIdx, setActiveIdx] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
+  const restoreRef = React.useRef<HTMLElement | null>(null);
+  const listId = React.useId();
 
-  // Reset state on open/close
+  // Reset on open; restore focus on close.
   React.useEffect(() => {
-    if (isOpen) {
-      setQuery("");
-      setActiveIdx(0);
-      // Delay focus slightly to let animation start
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    if (!isOpen) return;
+    restoreRef.current = document.activeElement as HTMLElement | null;
+    setQuery("");
+    setActiveIdx(0);
+    const id = setTimeout(() => inputRef.current?.focus(), 30);
+    return () => {
+      clearTimeout(id);
+      restoreRef.current?.focus?.();
+    };
   }, [isOpen]);
 
-  const navigate = React.useCallback(
+  const go = React.useCallback(
     (href: string) => {
       close();
       router.push(href);
@@ -72,135 +87,102 @@ export function CommandPalette() {
     [close, router]
   );
 
-  const toggleTheme = React.useCallback(() => {
-    if (!settings) return;
-    const next = settings.theme === "dark" ? "light" : "dark";
-    updateSetting("theme", next);
-    close();
-  }, [settings, updateSetting, close]);
-
-  const commands: CommandItem[] = React.useMemo(
-    () => [
-      // Navigation
-      { id: "nav-dashboard", group: "navigation", label: t("nav.dashboard"), icon: LayoutDashboard, action: () => navigate("/") },
-      { id: "nav-session", group: "navigation", label: t("nav.session"), icon: Target, action: () => navigate("/session") },
-      { id: "nav-projects", group: "navigation", label: t("nav.projects"), icon: Folder, action: () => navigate("/projects") },
-      { id: "nav-goals", group: "navigation", label: t("nav.goals"), icon: Flame, action: () => navigate("/goals") },
-      { id: "nav-logbook", group: "navigation", label: t("nav.logbook"), icon: BookOpen, action: () => navigate("/logbook") },
-      { id: "nav-settings", group: "navigation", label: t("nav.settings"), icon: Settings, action: () => navigate("/settings") },
-      // Actions
+  const commands: CommandItem[] = React.useMemo(() => {
+    const startSession = (intent: Parameters<typeof requestSessionIntent>[0]) => () => {
+      requestSessionIntent(intent);
+      go("/session");
+    };
+    return [
+      { id: "nav-dashboard", group: "navigation", label: t("nav.dashboard"), icon: LayoutDashboard, action: () => go("/") },
+      { id: "nav-session", group: "navigation", label: t("nav.session"), icon: Target, action: () => go("/session") },
+      { id: "nav-projects", group: "navigation", label: t("nav.projects"), icon: Folder, action: () => go("/projects") },
+      { id: "nav-goals", group: "navigation", label: t("nav.goals"), icon: Flame, action: () => go("/goals") },
+      { id: "nav-logbook", group: "navigation", label: t("nav.logbook"), icon: BookOpen, action: () => go("/logbook") },
+      { id: "nav-settings", group: "navigation", label: t("nav.settings"), icon: Settings, action: () => go("/settings") },
+      { id: "start-work", group: "actions", label: t("commandPalette.startWork"), icon: Play, action: startSession({ panel: "config", type: "WORK" }) },
+      { id: "start-study", group: "actions", label: t("commandPalette.startStudy"), icon: GraduationCap, action: startSession({ panel: "config", type: "STUDY" }) },
+      { id: "log-past", group: "actions", label: t("commandPalette.logPast"), icon: ClipboardList, action: startSession({ panel: "manual" }) },
       {
-        id: "action-start-work",
-        group: "actions",
-        label: t("commandPalette.startWork"),
-        icon: Play,
-        action: () => navigate("/session?type=WORK"),
-      },
-      {
-        id: "action-start-study",
-        group: "actions",
-        label: t("commandPalette.startStudy"),
-        icon: Play,
-        action: () => navigate("/session?type=STUDY"),
-      },
-      {
-        id: "action-toggle-theme",
+        id: "toggle-theme",
         group: "actions",
         label: t("commandPalette.toggleTheme"),
-        icon: settings?.theme === "dark" ? Sun : Moon,
-        shortcut: "",
-        action: toggleTheme,
+        icon: isDarkNow() ? Sun : Moon,
+        action: () => {
+          updateSetting("theme", isDarkNow() ? "light" : "dark");
+          close();
+        },
       },
-    ],
-    [t, navigate, toggleTheme, settings?.theme]
-  );
+    ];
+    // settings?.theme re-evaluates the theme icon.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, go, updateSetting, close, settings?.theme]);
 
   const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return commands;
-    return commands.filter((c) => c.label.toLowerCase().includes(q));
+    const q = normalize(query.trim());
+    return q ? commands.filter((c) => normalize(c.label).includes(q)) : commands;
   }, [commands, query]);
 
-  // Group filtered results
   const navItems = filtered.filter((c) => c.group === "navigation");
   const actionItems = filtered.filter((c) => c.group === "actions");
-  const flatFiltered = [...navItems, ...actionItems];
+  const flat = [...navItems, ...actionItems];
+  const safeIdx = flat.length ? Math.min(activeIdx, flat.length - 1) : 0;
 
-  // Sync active index when filtered list changes
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((safeIdx + 1) % Math.max(1, flat.length));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((safeIdx - 1 + Math.max(1, flat.length)) % Math.max(1, flat.length));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      flat[safeIdx]?.action();
+    }
+  };
+
   React.useEffect(() => {
-    setActiveIdx(0);
-  }, [query]);
+    listRef.current?.querySelector(`[data-idx="${safeIdx}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [safeIdx]);
 
-  // Keyboard navigation
-  React.useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        close();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setActiveIdx((i) => (i + 1) % Math.max(1, flatFiltered.length));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setActiveIdx((i) => (i - 1 + Math.max(1, flatFiltered.length)) % Math.max(1, flatFiltered.length));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        flatFiltered[activeIdx]?.action();
-      }
-    };
-
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [isOpen, flatFiltered, activeIdx, close]);
-
-  // Scroll active item into view
-  React.useEffect(() => {
-    const el = listRef.current?.querySelector(`[data-idx="${activeIdx}"]`);
-    el?.scrollIntoView({ block: "nearest" });
-  }, [activeIdx]);
+  const optionId = (i: number) => `${listId}-opt-${i}`;
 
   function renderGroup(items: CommandItem[], label: string, offset: number) {
     if (!items.length) return null;
     return (
-      <div>
-        <p className="px-3 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          {label}
-        </p>
+      <div role="group" aria-label={label}>
+        <p className="px-2.5 pb-1 pt-3 text-[11px] font-medium text-muted-foreground">{label}</p>
         {items.map((item, i) => {
-          const globalIdx = offset + i;
+          const idx = offset + i;
           const Icon = item.icon;
-          const isActive = activeIdx === globalIdx;
+          const active = safeIdx === idx;
           return (
-            <button
+            <div
               key={item.id}
-              data-idx={globalIdx}
+              id={optionId(idx)}
+              role="option"
+              aria-selected={active}
+              data-idx={idx}
               onClick={item.action}
-              onMouseEnter={() => setActiveIdx(globalIdx)}
+              onMouseMove={() => active || setActiveIdx(idx)}
               className={cn(
-                "w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg transition-colors duration-100 text-left cursor-pointer",
-                isActive
-                  ? "bg-primary/10 text-primary"
-                  : "text-foreground hover:bg-accent"
+                "flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors duration-100",
+                active ? "bg-accent text-foreground" : "text-foreground/90"
               )}
             >
               <span
                 className={cn(
                   "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border transition-colors duration-100",
-                  isActive
-                    ? "bg-primary/15 border-primary/30 text-primary"
-                    : "bg-muted border-border text-muted-foreground"
+                  active ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-muted/60 text-muted-foreground"
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
               </span>
-              <span className="flex-1 min-w-0 truncate font-medium">
-                {highlight(item.label, query)}
-              </span>
-              {isActive && (
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary/60" />
-              )}
-            </button>
+              <span className="min-w-0 flex-1 truncate">{highlight(item.label, query)}</span>
+              {active && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+            </div>
           );
         })}
       </div>
@@ -210,53 +192,55 @@ export function CommandPalette() {
   return (
     <AnimatePresence>
       {isOpen && (
-        <>
-          {/* Backdrop */}
+        <div className="fixed inset-0 z-[110]">
           <motion.div
             key="backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 bg-background/60 backdrop-blur-sm"
+            transition={{ duration: duration.fast }}
+            className="absolute inset-0 bg-background/60 backdrop-blur-sm"
             onClick={close}
             aria-hidden="true"
           />
-
-          {/* Panel */}
-          <motion.div
-            key="panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Command Palette"
-            initial={{ opacity: 0, scale: 0.97, y: -10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: -10 }}
-            transition={{ type: "spring", bounce: 0.15, duration: 0.3 }}
-            className="fixed inset-x-4 top-[15%] md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-[560px] z-50"
-          >
-            <div className="bg-card/95 backdrop-blur-md border border-border emissive-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[70vh]">
-              {/* Search input */}
-              <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border shrink-0">
-                <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <div className="pointer-events-none absolute inset-x-4 top-[14%] flex justify-center">
+            <motion.div
+              key="panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t("commandPalette.title")}
+              initial={{ opacity: 0, scale: 0.98, y: -8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98, y: -6 }}
+              transition={{ duration: duration.base, ease: ease.out }}
+              className="pointer-events-auto flex max-h-[70vh] w-full max-w-[560px] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-overlay"
+              onKeyDown={onKeyDown}
+            >
+              <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
+                <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <input
                   ref={inputRef}
                   type="text"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-controls={listId}
+                  aria-activedescendant={flat.length ? optionId(safeIdx) : undefined}
+                  aria-autocomplete="list"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveIdx(0);
+                  }}
                   placeholder={t("commandPalette.placeholder")}
-                  className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
                 />
-                <kbd className="hidden sm:flex items-center gap-1 shrink-0 text-[10px] font-mono text-muted-foreground border border-border rounded px-1.5 py-0.5">
-                  <span>Esc</span>
-                </kbd>
+                <Kbd className="hidden sm:inline-flex">Esc</Kbd>
               </div>
 
-              {/* Results */}
-              <div ref={listRef} className="overflow-y-auto p-2 flex-1">
-                {flatFiltered.length === 0 ? (
-                  <div className="py-12 flex flex-col items-center gap-3 text-muted-foreground">
-                    <Command className="h-8 w-8 opacity-30" />
+              <div ref={listRef} id={listId} role="listbox" className="flex-1 overflow-y-auto p-1.5">
+                {flat.length === 0 ? (
+                  <div className="flex flex-col items-center gap-3 py-12 text-muted-foreground">
+                    <Command className="h-7 w-7 opacity-40" aria-hidden />
                     <p className="text-sm">{t("commandPalette.noResults")}</p>
                   </div>
                 ) : (
@@ -267,30 +251,17 @@ export function CommandPalette() {
                 )}
               </div>
 
-              {/* Footer hint */}
-              <div className="flex items-center justify-between px-4 py-2.5 border-t border-border bg-muted/30 shrink-0 text-[10px] text-muted-foreground gap-4">
+              <div className="flex shrink-0 items-center justify-between gap-4 border-t border-border bg-muted/30 px-4 py-2 text-[11px] text-muted-foreground">
                 <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1">
-                    <kbd className="border border-border rounded px-1 py-0.5 font-mono">↑↓</kbd>
-                    Navigate
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <kbd className="border border-border rounded px-1 py-0.5 font-mono">↵</kbd>
-                    Select
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <kbd className="border border-border rounded px-1 py-0.5 font-mono">Esc</kbd>
-                    Close
-                  </span>
+                  <span className="flex items-center gap-1.5"><Kbd>↑↓</Kbd>{t("commandPalette.navigate")}</span>
+                  <span className="flex items-center gap-1.5"><Kbd>↵</Kbd>{t("commandPalette.select")}</span>
+                  <span className="hidden items-center gap-1.5 sm:flex"><Kbd>Esc</Kbd>{t("commandPalette.close")}</span>
                 </div>
-                <span className="flex items-center gap-1 shrink-0">
-                  <kbd className="border border-border rounded px-1 py-0.5 font-mono">⌘K</kbd>
-                  Toggle
-                </span>
+                <span className="flex shrink-0 items-center gap-1.5"><Kbd>Ctrl K</Kbd>{t("commandPalette.toggle")}</span>
               </div>
-            </div>
-          </motion.div>
-        </>
+            </motion.div>
+          </div>
+        </div>
       )}
     </AnimatePresence>
   );

@@ -12,8 +12,8 @@ export function GlobalLoader() {
   const [minTimeElapsed, setMinTimeElapsed] = React.useState(false);
 
   React.useEffect(() => {
-    // Minimum 1.5s of loading screen to guarantee UI rendering settles underneath
-    const timer = setTimeout(() => setMinTimeElapsed(true), 1500);
+    // Short minimum so the splash never flashes; settings usually load faster.
+    const timer = setTimeout(() => setMinTimeElapsed(true), 400);
     return () => clearTimeout(timer);
   }, []);
 
@@ -25,26 +25,28 @@ export function GlobalLoader() {
         <motion.div
           key="global-loader"
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, backdropFilter: "blur(0px)" }}
-          transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          role="status"
+          aria-label="FlowLedger"
           className="fixed inset-0 z-[9999] bg-background flex flex-col items-center justify-center pointer-events-none"
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 1.1, opacity: 0 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
+            exit={{ scale: 1.04, opacity: 0 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
             className="flex flex-col items-center gap-6"
           >
             <div className="relative w-28 h-28 rounded-3xl overflow-hidden border border-border/50 emissive-border flex items-center justify-center p-5">
               <img 
                 src={`${basePath}/flowledger-mark-light.svg`} 
-                alt="FlowLedger Logo" 
+                alt="" 
                 className="w-full h-full object-contain block dark:hidden" 
               />
               <img 
                 src={`${basePath}/flowledger-mark-dark.svg`} 
-                alt="FlowLedger Logo" 
+                alt="" 
                 className="w-full h-full object-contain hidden dark:block" 
               />
             </div>

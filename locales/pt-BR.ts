@@ -333,6 +333,12 @@ const ptBR = {
     startStudy: "Iniciar Sessão de Estudo",
     toggleTheme: "Alternar Tema",
     hint: "Abrir paleta de comandos",
+    title: "Paleta de comandos",
+    navigate: "Navegar",
+    select: "Selecionar",
+    close: "Fechar",
+    toggle: "Abrir/fechar",
+    logPast: "Registrar Sessão Passada",
   },
   // ─── Toasts ──────────────────────────────────────────────────
   toast: {

@@ -333,6 +333,12 @@ const en = {
     startStudy: "Start Study Session",
     toggleTheme: "Toggle Theme",
     hint: "Open command palette",
+    title: "Command palette",
+    navigate: "Navigate",
+    select: "Select",
+    close: "Close",
+    toggle: "Toggle",
+    logPast: "Log Past Session",
   },
   // ─── Toasts ──────────────────────────────────────────────────
   toast: {

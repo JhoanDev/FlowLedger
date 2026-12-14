@@ -24,7 +24,8 @@ import { useToast } from "@/providers/toast-provider";
 import { saveManualSession } from "@/services/sessions";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
-import type { SessionStartConfig, SessionReviewData, Session } from "@/types";
+import { consumeSessionIntent, subscribeSessionIntent, type SessionIntent } from "@/lib/session-intent";
+import type { SessionStartConfig, SessionReviewData, Session, SessionType } from "@/types";
 
 type SessionState = "IDLE" | "ACTIVE" | "REVIEW";
 type ActivePanel = "config" | "manual";
@@ -101,6 +102,28 @@ export default function SessionPage() {
 
   const projects = useAsync(getProjects);
   const tags = useAsync(getTags);
+
+  // Command-palette intents ("Start study session", "Log past session").
+  // Ignored while a session is running so the timer is never hijacked.
+  const [presetType, setPresetType] = React.useState<SessionType | undefined>(undefined);
+  const [presetKey, setPresetKey] = React.useState(0);
+  const stateRef = React.useRef(sessionState);
+  React.useLayoutEffect(() => {
+    stateRef.current = sessionState;
+  });
+  React.useEffect(() => {
+    const apply = (intent: SessionIntent) => {
+      if (stateRef.current !== "IDLE") return;
+      setActivePanel(intent.panel);
+      if (intent.type) {
+        setPresetType(intent.type);
+        setPresetKey((k) => k + 1);
+      }
+    };
+    const pending = consumeSessionIntent();
+    if (pending) queueMicrotask(() => apply(pending));
+    return subscribeSessionIntent(apply);
+  }, []);
 
   React.useEffect(() => {
     // Strict mode: fullscreen while the timer runs.
@@ -212,7 +235,7 @@ export default function SessionPage() {
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "config" ? (
                     <motion.div key="config-form" {...fade} className="h-full">
-                      <SessionConfigForm onStart={handleSessionStarted} />
+                      <SessionConfigForm key={presetKey} initialType={presetType} onStart={handleSessionStarted} />
                     </motion.div>
                   ) : (
                     <motion.div key="config-preview" {...fade} className="h-full">

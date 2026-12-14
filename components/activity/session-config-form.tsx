@@ -20,6 +20,8 @@ import type { SessionType, TimerMode, SessionStartConfig } from "@/types";
 
 interface SessionConfigFormProps {
   onStart?: (config: SessionStartConfig) => void;
+  /** Preselected type (e.g. from the command palette). */
+  initialType?: SessionType;
 }
 
 const collapse = {
@@ -101,9 +103,9 @@ function Stepper({ label, value, unit, step, min, max, onChange }: StepperProps)
   );
 }
 
-export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
+export function SessionConfigForm({ onStart, initialType = "WORK" }: SessionConfigFormProps) {
   const { t } = useTranslation();
-  const [sessionType, setSessionType] = React.useState<SessionType>("WORK");
+  const [sessionType, setSessionType] = React.useState<SessionType>(initialType);
   const [timerMode, setTimerMode] = React.useState<TimerMode>("PROGRESSIVE");
 
   // Pomodoro config in minutes (converted to seconds on submit)
