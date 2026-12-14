@@ -38,10 +38,10 @@ export function TopRatedRanking({ workItems, studyItems, isLoading }: TopRatedRa
 
   return (
     <Card className="flex flex-col h-full bg-card border-border">
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
+      <CardHeader>
         <div className="flex items-center gap-2 xl:gap-3 justify-between">
-          <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-            <Trophy className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+          <CardTitle>
+            <Trophy className="text-primary" />
             {t("dashboard.topRated")}
           </CardTitle>
           <div className={cn("relative flex p-0.5 bg-accent/30 rounded-[10px]", activeTab === "WORK" ? "theme-work" : "theme-study")}>
@@ -76,7 +76,7 @@ export function TopRatedRanking({ workItems, studyItems, isLoading }: TopRatedRa
         </div>
       </CardHeader>
       
-      <CardContent className="p-3 xl:p-4 pt-3 flex-1 min-h-0 md:overflow-y-auto space-y-1.5 xl:space-y-3">
+      <CardContent className="flex-1 min-h-0 md:overflow-y-auto space-y-1.5 xl:space-y-3">
         {isLoading ? (
            Array.from({ length: 4 }).map((_, i) => (
              <Skeleton key={i} className="h-12 w-full rounded-md" />

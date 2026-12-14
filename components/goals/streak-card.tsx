@@ -15,14 +15,14 @@ export function StreakCard({ data, isLoading }: StreakCardProps) {
   const { t } = useTranslation();
   return (
     <Card>
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
-        <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-          <Flame className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+      <CardHeader>
+        <CardTitle>
+          <Flame className="text-primary" />
           {t("goals.streak")}
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="p-3 xl:p-4 pt-3">
+      <CardContent>
         {isLoading || !data ? (
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
             <Skeleton className="h-20 flex-1 rounded-lg" />

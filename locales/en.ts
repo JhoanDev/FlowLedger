@@ -240,6 +240,26 @@ const en = {
     toggleTheme: "Toggle Theme",
     hint: "Open command palette",
   },
+  // ─── Toasts ──────────────────────────────────────────────────
+  toast: {
+    region: "Notifications",
+    sessionSaved: "Session saved",
+    sessionSaveFailed: "Couldn't save the session",
+    sessionDeleted: "Session deleted",
+    sessionDeleteFailed: "Couldn't delete the session",
+    exportSuccess: "Backup exported",
+    exportFailed: "Export failed",
+    restoreSuccess: "Backup restored",
+    restoreSuccessDesc: "Restart the app to load the restored data.",
+    restoreFailed: "Restore failed",
+    wipeSuccess: "All local data was erased",
+    wipeFailed: "Couldn't erase local data",
+    goalCreated: "Goal created",
+    goalDeleted: "Goal removed",
+    goalFailed: "Couldn't update goals",
+    tryAgain: "Please try again.",
+  },
+
   // ─── Shell ───────────────────────────────────────────────────
   shell: {
     minimize: "Minimize",

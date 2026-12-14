@@ -294,17 +294,17 @@ export function CurrentWeekGoals({
   const { t } = useTranslation();
   return (
     <Card className="flex flex-col h-auto lg:h-full">
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
+      <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-            <Target className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+          <CardTitle>
+            <Target className="text-primary" />
             {t("goals.weeklyGoals")}
           </CardTitle>
           <span className="text-[10px] xl:text-xs text-muted-foreground">{t("dashboard.today") || "Current Week"}</span>
         </div>
       </CardHeader>
 
-      <CardContent className="p-3 xl:p-4 pt-3 flex-1 flex flex-col gap-4 min-h-0">
+      <CardContent className="flex-1 flex flex-col gap-4 min-h-0">
         {/* Add form */}
         <AddGoalForm projects={projects} tags={tags} onAdd={onAdd} />
 

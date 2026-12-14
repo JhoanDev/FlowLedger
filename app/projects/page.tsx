@@ -109,9 +109,9 @@ export default function ProjectsPage() {
         <div className="flex-none lg:flex-[3] flex flex-col min-w-0 bg-card rounded-xl border border-border emissive-border shrink-0 lg:overflow-hidden h-auto lg:h-full">
           
           {/* Internal Toggle Header */}
-          <CardHeader className="p-3 xl:p-4 pb-0 shrink-0 flex flex-col xl:flex-row xl:items-center justify-between gap-3 xl:gap-4 w-full border-none px-4">
-            <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-              <Database className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+          <CardHeader className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 xl:gap-4 w-full border-none">
+            <CardTitle>
+              <Database className="text-primary" />
               {t("projects.registry")}
             </CardTitle>
             <div className={cn("relative flex p-0.5 bg-accent/30 rounded-[10px] xl:max-w-[280px] w-full", activeTab === "PROJECTS" ? "theme-work" : "theme-study")}>

@@ -13,8 +13,9 @@ import { useAsync } from "@/hooks/use-async";
 
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
-import type { SessionType } from "@/types";
+import type { SessionType, WeeklyGoalInput } from "@/types";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/providers/toast-provider";
 
 
 export default function GoalsPage() {
@@ -28,6 +29,7 @@ export default function GoalsPage() {
     removeGoal 
   } = useGoals();
   const { t } = useTranslation();
+  const toast = useToast();
   
   const { 
     streakInfo, 
@@ -38,24 +40,33 @@ export default function GoalsPage() {
   const projectsQuery = useAsync(getProjects);
   const tagsQuery = useAsync(getTags);
 
-  const handleAddGoal = async (input: import("@/types").WeeklyGoalInput) => {
-    let resolvedProjectId = input.projectId;
-    let resolvedTagId = input.tagId;
-
-    if (!resolvedProjectId && input.type === "WORK" && projectsQuery.data) {
-       // Only resolve from label if projectId is not defined, wait, the input might not have label anymore?
-       // The UI usually sends what we need, but let's pass it directly.
+  const handleAddGoal = async (input: WeeklyGoalInput) => {
+    try {
+      await addGoal(input);
+      toast.success(t("toast.goalCreated"));
+    } catch (err) {
+      console.error(err);
+      toast.error(t("toast.goalFailed"), t("toast.tryAgain"));
     }
-
-    await addGoal({ ...input, projectId: resolvedProjectId, tagId: resolvedTagId });
   };
 
   const handleEditGoal = async (id: number, data: { targetHours?: number }) => {
-    await editGoal(id, data);
+    try {
+      await editGoal(id, data);
+    } catch (err) {
+      console.error(err);
+      toast.error(t("toast.goalFailed"), t("toast.tryAgain"));
+    }
   };
 
   const handleRemoveGoal = async (id: number) => {
-    await removeGoal(id);
+    try {
+      await removeGoal(id);
+      toast.success(t("toast.goalDeleted"));
+    } catch (err) {
+      console.error(err);
+      toast.error(t("toast.goalFailed"), t("toast.tryAgain"));
+    }
   };
 
   return (

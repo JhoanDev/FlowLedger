@@ -196,9 +196,9 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
 
   return (
     <Card className="flex flex-col h-auto lg:h-full lg:overflow-hidden border-border bg-card">
-      <CardHeader className="p-3 xl:p-4 pb-0 flex flex-row items-center justify-between gap-2 shrink-0 border-b border-border/50 bg-transparent">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/50 bg-transparent">
         <div className="flex items-center gap-2 xl:gap-3">
-           <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5 truncate max-w-[150px] xl:max-w-[300px]">
+           <CardTitle className="truncate max-w-[150px] xl:max-w-[300px]">
              {type === "PROJECT" ? (
                <Layers className="h-3.5 w-3.5 xl:h-4 xl:w-4 shrink-0" style={{ color: itemColor }} />
              ) : (

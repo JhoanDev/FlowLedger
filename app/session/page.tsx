@@ -16,6 +16,7 @@ import type { SessionStartConfig, SessionReviewData, Session } from "@/types";
 import { useSettings } from "@/providers/settings-provider";
 import { saveManualSession } from "@/services/sessions";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/providers/toast-provider";
 
 type SessionState = "IDLE" | "ACTIVE" | "REVIEW";
 
@@ -37,6 +38,7 @@ export default function SessionPage() {
   const [elapsedSeconds, setElapsedSeconds] = React.useState<number | null>(null);
   const { settings } = useSettings();
   const { t } = useTranslation();
+  const toast = useToast();
 
   React.useEffect(() => {
     // Automatically manage strict mode (fullscreen) based on session state
@@ -94,10 +96,12 @@ export default function SessionPage() {
 
     try {
       await saveManualSession(sessionPayload, sessionConfig.tagIds);
-    } catch (error) {
-      console.error("Failed to save session:", error);
-    } finally {
+      toast.success(t("toast.sessionSaved"));
       router.push("/");
+    } catch (error) {
+      // Stay on the review screen so the session isn't lost; the user can retry.
+      console.error("Failed to save session:", error);
+      toast.error(t("toast.sessionSaveFailed"), t("toast.tryAgain"));
     }
   };
 

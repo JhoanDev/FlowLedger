@@ -58,10 +58,10 @@ export function LogbookCalendar({
 
   return (
     <Card className="flex flex-col shrink-0 w-full h-auto lg:h-full min-h-0 lg:overflow-hidden border-border">
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0 border-b border-border/50">
+      <CardHeader className="border-b border-border/50">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-            <CalendarIcon className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+          <CardTitle>
+            <CalendarIcon className="text-primary" />
             {formattedMonthName} {year}
           </CardTitle>
           <div className="flex items-center gap-1 xl:gap-1.5">
@@ -78,7 +78,7 @@ export function LogbookCalendar({
         </div>
       </CardHeader>
       
-      <CardContent className="p-3 xl:p-4 pt-3 flex-1 flex flex-col min-h-0">
+      <CardContent className="flex-1 flex flex-col min-h-0">
         <div className="grid grid-cols-7 gap-1 xl:gap-2 mb-2 shrink-0">
           {DAY_LABELS.map((day) => (
             <div key={day} className="text-center text-[10px] sm:text-xs font-semibold tracking-wide text-muted-foreground uppercase py-1">

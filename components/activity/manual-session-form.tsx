@@ -17,6 +17,7 @@ import { getTags } from "@/services/tags";
 import { saveManualSession } from "@/services/sessions";
 import type { SessionType } from "@/types";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/providers/toast-provider";
 
 interface ManualSessionFormProps {
   onSaved?: () => void;
@@ -47,6 +48,7 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
   const [isSaving, setIsSaving] = React.useState(false);
   const [validationError, setValidationError] = React.useState<string | null>(null);
   const { t } = useTranslation();
+  const toast = useToast();
 
   const projects = useAsync(getProjects);
   const tags = useAsync(getTags);
@@ -176,7 +178,11 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
         },
         tagIds
       );
+      toast.success(t("toast.sessionSaved"));
       onSaved?.();
+    } catch (err) {
+      console.error("Failed to save manual session:", err);
+      toast.error(t("toast.sessionSaveFailed"), t("toast.tryAgain"));
     } finally {
       setIsSaving(false);
     }
@@ -189,9 +195,9 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
         sessionType === "STUDY" ? "theme-study" : "theme-work"
       )}
     >
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
-        <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-          <Check className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+      <CardHeader>
+        <CardTitle>
+          <Check className="text-primary" />
           {t("session.logPastSession")}
         </CardTitle>
         <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">
@@ -199,7 +205,7 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
         </p>
       </CardHeader>
 
-      <CardContent className="p-3 xl:p-4 pt-3 flex-1 flex flex-col gap-4 min-h-0 md:overflow-y-auto">
+      <CardContent className="flex-1 flex flex-col gap-4 min-h-0 md:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={(v) => { setSessionType(v); setValidationError(null); }} />
 
         {/* Input Mode Tabs */}

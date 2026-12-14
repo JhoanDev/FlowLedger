@@ -240,6 +240,26 @@ const ptBR = {
     toggleTheme: "Alternar Tema",
     hint: "Abrir paleta de comandos",
   },
+  // ─── Toasts ──────────────────────────────────────────────────
+  toast: {
+    region: "Notificações",
+    sessionSaved: "Sessão salva",
+    sessionSaveFailed: "Não foi possível salvar a sessão",
+    sessionDeleted: "Sessão excluída",
+    sessionDeleteFailed: "Não foi possível excluir a sessão",
+    exportSuccess: "Backup exportado",
+    exportFailed: "Falha ao exportar",
+    restoreSuccess: "Backup restaurado",
+    restoreSuccessDesc: "Reinicie o app para carregar os dados restaurados.",
+    restoreFailed: "Falha ao restaurar",
+    wipeSuccess: "Todos os dados locais foram apagados",
+    wipeFailed: "Não foi possível apagar os dados locais",
+    goalCreated: "Meta criada",
+    goalDeleted: "Meta removida",
+    goalFailed: "Não foi possível atualizar as metas",
+    tryAgain: "Tente novamente.",
+  },
+
   // ─── Shell ───────────────────────────────────────────────────
   shell: {
     minimize: "Minimizar",

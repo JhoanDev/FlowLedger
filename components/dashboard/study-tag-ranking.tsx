@@ -22,14 +22,14 @@ export function StudyTagRanking({ data, isLoading }: StudyTagRankingProps) {
 
   return (
     <Card className="flex flex-col overflow-hidden h-full min-h-0 border-border bg-card">
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
-        <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-          <BookOpen className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-study" />
+      <CardHeader>
+        <CardTitle>
+          <BookOpen className="text-study" />
           {t("dashboard.studyFocus")}
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="flex-1 min-h-0 md:overflow-y-auto p-3 xl:p-4 pt-3">
+      <CardContent className="flex-1 min-h-0 md:overflow-y-auto">
         {isLoading || !data ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (

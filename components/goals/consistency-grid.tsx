@@ -48,10 +48,10 @@ export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
 
   return (
     <Card>
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
+      <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-            <CalendarCheck className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+          <CardTitle>
+            <CalendarCheck className="text-primary" />
             {t("goals.consistency")}
           </CardTitle>
           {data && (
@@ -62,7 +62,7 @@ export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
         </div>
       </CardHeader>
 
-      <CardContent className="p-3 xl:p-4 pt-3">
+      <CardContent>
         {isLoading || !data ? (
           <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
             {Array.from({ length: 30 }).map((_, i) => (

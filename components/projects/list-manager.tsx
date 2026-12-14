@@ -319,9 +319,9 @@ export function ListManager({
   return (
     <Card className={cn("flex flex-col h-auto lg:h-full", themeClass, className)}>
       {!hideHeader && (
-        <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
-          <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-            <Icon className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+        <CardHeader>
+          <CardTitle>
+            <Icon className="text-primary" />
             {title}
           </CardTitle>
           <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">

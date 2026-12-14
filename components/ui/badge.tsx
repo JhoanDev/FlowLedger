@@ -1,24 +1,29 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+type BadgeVariant = "default" | "secondary" | "outline" | "work" | "study" | "success" | "warning" | "destructive";
+
 export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: "default" | "secondary" | "outline" | "work" | "study";
+  variant?: BadgeVariant;
 }
+
+const variants: Record<BadgeVariant, string> = {
+  default: "border-transparent bg-primary-muted text-primary-muted-foreground",
+  secondary: "border-transparent bg-muted text-muted-foreground",
+  outline: "border-border text-foreground",
+  work: "border-transparent bg-work-muted text-work-muted-foreground",
+  study: "border-transparent bg-study-muted text-study-muted-foreground",
+  success: "border-transparent bg-success-muted text-success-muted-foreground",
+  warning: "border-transparent bg-warning/15 text-warning",
+  destructive: "border-transparent bg-destructive-muted text-destructive-muted-foreground",
+};
 
 function Badge({ className, variant = "default", ...props }: BadgeProps) {
   return (
     <div
       className={cn(
-        "inline-flex items-center border rounded-md px-3 py-1 text-xs font-medium transition-all duration-200 ease-out",
-        {
-          "border-transparent bg-primary/10 text-primary":
-            variant === "default",
-          "border-transparent bg-muted text-foreground":
-            variant === "secondary",
-          "border-border text-foreground": variant === "outline",
-          "border-transparent bg-work/10 text-work": variant === "work",
-          "border-transparent bg-study/10 text-study": variant === "study",
-        },
+        "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[11px] font-medium leading-4 [&>svg]:h-3 [&>svg]:w-3",
+        variants[variant],
         className
       )}
       {...props}

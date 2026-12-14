@@ -4,6 +4,7 @@ import { SettingsProvider } from "@/providers/settings-provider";
 import { I18nProvider } from "@/providers/i18n-provider";
 import { CommandPaletteProvider } from "@/providers/command-palette-provider";
 import { MotionProvider } from "@/providers/motion-provider";
+import { ToastProvider } from "@/providers/toast-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { GlobalLoader } from "@/components/layout/global-loader";
 import "./globals.css";
@@ -34,14 +35,16 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <MotionProvider>
-        <I18nProvider>
-          <SettingsProvider>
-            <CommandPaletteProvider>
-              <GlobalLoader />
-              <AppShell>{children}</AppShell>
-            </CommandPaletteProvider>
-          </SettingsProvider>
-        </I18nProvider>
+          <I18nProvider>
+            <SettingsProvider>
+              <ToastProvider>
+                <CommandPaletteProvider>
+                  <GlobalLoader />
+                  <AppShell>{children}</AppShell>
+                </CommandPaletteProvider>
+              </ToastProvider>
+            </SettingsProvider>
+          </I18nProvider>
         </MotionProvider>
       </body>
     </html>

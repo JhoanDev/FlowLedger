@@ -153,9 +153,9 @@ export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
         sessionType === "STUDY" ? "theme-study" : "theme-work"
       )}
     >
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
-        <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-          <Timer className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+      <CardHeader>
+        <CardTitle>
+          <Timer className="text-primary" />
           {t("session.title")}
         </CardTitle>
         <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">
@@ -163,7 +163,7 @@ export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
         </p>
       </CardHeader>
 
-      <CardContent className="p-3 xl:p-4 pt-3 flex-1 flex flex-col gap-4 min-h-0 md:overflow-y-auto">
+      <CardContent className="flex-1 flex flex-col gap-4 min-h-0 md:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={handleTypeChange} />
 
         {/* Timer Mode toggle */}

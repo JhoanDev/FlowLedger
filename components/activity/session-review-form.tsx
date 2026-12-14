@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 export type { SessionReviewData };
 
 interface SessionReviewFormProps {
-  onSave: (data: SessionReviewData) => void;
+  onSave: (data: SessionReviewData) => void | Promise<void>;
   className?: string;
 }
 
@@ -19,17 +19,24 @@ export function SessionReviewForm({ onSave, className }: SessionReviewFormProps)
   const [rating, setRating] = React.useState(0);
   const [hoverRating, setHoverRating] = React.useState(0);
   const [notes, setNotes] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
   const { t } = useTranslation();
 
-  const handleSave = () => {
-    if (rating > 0) onSave({ rating, notes });
+  const handleSave = async () => {
+    if (rating === 0 || saving) return;
+    setSaving(true);
+    try {
+      await onSave({ rating, notes });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <Card className={cn("flex flex-col h-auto lg:h-full", className)}>
-      <CardHeader className="p-3 xl:p-4 pb-0 shrink-0">
-        <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-          <Check className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+      <CardHeader>
+        <CardTitle>
+          <Check className="text-primary" />
           {t("session.review")}
         </CardTitle>
         <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">
@@ -37,7 +44,7 @@ export function SessionReviewForm({ onSave, className }: SessionReviewFormProps)
         </p>
       </CardHeader>
 
-      <CardContent className="p-3 xl:p-4 pt-3 flex-1 flex flex-col gap-5 min-h-0 md:overflow-y-auto">
+      <CardContent className="flex-1 flex flex-col gap-5 min-h-0 md:overflow-y-auto">
         {/* Rating */}
         <div className="flex items-center gap-3 py-2">
           {[1, 2, 3, 4, 5].map((num) => (
@@ -78,10 +85,11 @@ export function SessionReviewForm({ onSave, className }: SessionReviewFormProps)
           <Button
             onClick={handleSave}
             disabled={rating === 0}
+            loading={saving}
             className="w-full gap-2.5 text-sm"
             size="lg"
           >
-            <Check className="h-4 w-4" />
+            {!saving && <Check className="h-4 w-4" />}
             {t("session.save")}
           </Button>
         </div>

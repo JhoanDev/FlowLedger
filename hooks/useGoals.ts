@@ -41,8 +41,9 @@ export function useGoals(weekStart?: string) {
     fetchHistoryAndSummary();
   }, [fetchGoals, fetchHistoryAndSummary]);
 
+  // Mutations don't toggle `isLoading`: the list stays visible (no skeleton
+  // flash) and callers surface success/failure themselves.
   const addGoal = async (input: WeeklyGoalInput) => {
-    setIsLoading(true);
     try {
       const newGoal = await goalsService.createWeeklyGoal(input);
       setGoals((prev) => [...prev, newGoal]);
@@ -51,13 +52,10 @@ export function useGoals(weekStart?: string) {
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Failed to create goal"));
       throw err;
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const editGoal = async (id: number, data: { targetHours?: number }) => {
-    setIsLoading(true);
     try {
       const updated = await goalsService.updateWeeklyGoal(id, data);
       setGoals((prev) => prev.map((g) => (g.id === id ? updated : g)));
@@ -65,13 +63,10 @@ export function useGoals(weekStart?: string) {
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Failed to update goal"));
       throw err;
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const removeGoal = async (id: number) => {
-    setIsLoading(true);
     try {
       await goalsService.deleteWeeklyGoal(id);
       setGoals((prev) => prev.filter((g) => g.id !== id));
@@ -79,8 +74,6 @@ export function useGoals(weekStart?: string) {
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Failed to delete goal"));
       throw err;
-    } finally {
-      setIsLoading(false);
     }
   };
 

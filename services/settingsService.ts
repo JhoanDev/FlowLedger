@@ -26,27 +26,39 @@ export async function updateSettings(partialData: Partial<AppSettings>): Promise
 
 // ─── Data Vault API (Import/Export/Wipe) ─────────────────────────
 
-export async function exportDataVault(): Promise<boolean> {
-  const path = await save({
-    filters: [{ name: 'Database', extensions: ['db', 'sqlite'] }],
-    defaultPath: `flowledger-backup-${new Date().toISOString().split('T')[0]}.db`
-  });
-  if (!path) return false;
-  
-  const res = await invokeTauri<boolean>("export_data_vault", { path });
-  return res !== null ? res : false;
+export type VaultResult = "success" | "cancelled" | "failed";
+
+export async function exportDataVault(): Promise<VaultResult> {
+  try {
+    const path = await save({
+      filters: [{ name: 'Database', extensions: ['db', 'sqlite'] }],
+      defaultPath: `flowledger-backup-${new Date().toISOString().split('T')[0]}.db`
+    });
+    if (!path) return "cancelled";
+
+    const res = await invokeTauri<boolean>("export_data_vault", { path });
+    return res ? "success" : "failed";
+  } catch (err) {
+    console.error("[DataVault] export failed:", err);
+    return "failed";
+  }
 }
 
-export async function importDataVault(): Promise<boolean> {
-  const path = await open({
-    multiple: false,
-    directory: false,
-    filters: [{ name: 'Database', extensions: ['db', 'sqlite'] }]
-  });
-  if (!path) return false;
+export async function importDataVault(): Promise<VaultResult> {
+  try {
+    const path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'Database', extensions: ['db', 'sqlite'] }]
+    });
+    if (!path) return "cancelled";
 
-  const res = await invokeTauri<boolean>("import_data_vault", { path });
-  return res !== null ? res : false;
+    const res = await invokeTauri<boolean>("import_data_vault", { path });
+    return res ? "success" : "failed";
+  } catch (err) {
+    console.error("[DataVault] import failed:", err);
+    return "failed";
+  }
 }
 
 export async function wipeAllData(): Promise<boolean> {

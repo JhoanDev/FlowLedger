@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { AppLayout } from "@/components/layout/app-layout";
-import { Button } from "@/components/ui/button";
 import { getSettings, exportDataVault, importDataVault, wipeAllData } from "@/services/settingsService";
 import type { ThemeOption, LanguageOption, TimeFormatOption } from "@/types";
 import { Palette, Globe, Clock, ShieldAlert, Monitor, Moon, Sun, Download, Upload, Trash2, CheckCircle2 } from "lucide-react";
@@ -10,6 +9,9 @@ import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/providers/settings-provider";
 import { useTranslation } from "react-i18next";
+import { useToast } from "@/providers/toast-provider";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { emphasize } from "@/lib/rich-text";
 
 // silence unused import warning – getSettings may be used in future refactor
 void getSettings;
@@ -17,10 +19,10 @@ void getSettings;
 export default function SettingsPage() {
   const { settings, updateSetting, isLoading: isLoadingInitial } = useSettings();
   const { t } = useTranslation();
+  const toast = useToast();
 
   const [isExporting, setIsExporting] = React.useState(false);
   const [isImporting, setIsImporting] = React.useState(false);
-  const [isWiping, setIsWiping] = React.useState(false);
   const [saveSuccess, setSaveSuccess] = React.useState(false);
 
   const handleUpdate = async <K extends keyof NonNullable<typeof settings>>(key: K, value: NonNullable<typeof settings>[K]) => {
@@ -32,33 +34,26 @@ export default function SettingsPage() {
 
   const handleExport = async () => {
     setIsExporting(true);
-    const success = await exportDataVault();
+    const result = await exportDataVault();
     setIsExporting(false);
-    if (!success) {
-      alert("Export failed or cancelled.");
-    }
+    if (result === "success") toast.success(t("toast.exportSuccess"));
+    else if (result === "failed") toast.error(t("toast.exportFailed"), t("toast.tryAgain"));
   };
 
   const handleImport = async () => {
     setIsImporting(true);
-    const success = await importDataVault();
+    const result = await importDataVault();
     setIsImporting(false);
-    if (success) {
-      if (process.env.NODE_ENV === "development") {
-        alert("Backup restored!\n\nPlease close the app and restart the 'npm run tauri dev' terminal to load the new database.");
-      }
-    } else {
-      alert("Restore failed or cancelled.");
-    }
+    if (result === "success") toast.success(t("toast.restoreSuccess"), t("toast.restoreSuccessDesc"));
+    else if (result === "failed") toast.error(t("toast.restoreFailed"), t("toast.tryAgain"));
   };
 
   const [showWipeDialog, setShowWipeDialog] = React.useState(false);
 
   const handleWipeConfirm = async () => {
-    setIsWiping(true);
-    await wipeAllData();
-    setIsWiping(false);
-    setShowWipeDialog(false);
+    const ok = await wipeAllData();
+    if (ok) toast.success(t("toast.wipeSuccess"));
+    else toast.error(t("toast.wipeFailed"), t("toast.tryAgain"));
   };
 
   return (
@@ -276,46 +271,16 @@ export default function SettingsPage() {
 
       </div>
 
-      {/* Custom Wipe Confirmation Modal */}
-      {showWipeDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md p-4">
-           <div className="bg-card/95 backdrop-blur-md border border-border w-full max-w-md p-6 rounded-xl emissive-border flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-200">
-              
-              <div className="flex flex-col items-center text-center gap-4">
-                 <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center text-destructive border border-destructive/20">
-                   <ShieldAlert className="w-8 h-8" />
-                 </div>
-                 <div>
-                   <h2 className="text-xl font-bold text-foreground">{t("settings.wipeConfirmTitle")}</h2>
-                   <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                     {t("settings.wipeConfirmDesc")}
-                   </p>
-                 </div>
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 pt-2">
-                 <Button 
-                   variant="outline" 
-                   className="sm:flex-1 h-11 border-border" 
-                   onClick={() => setShowWipeDialog(false)} 
-                   disabled={isWiping}
-                 >
-                   {t("common.cancel")}
-                 </Button>
-                 <Button 
-                   variant="destructive" 
-                   className="sm:flex-1 h-11 bg-destructive hover:bg-destructive/90 text-destructive-foreground font-bold" 
-                   onClick={handleWipeConfirm} 
-                   disabled={isWiping}
-                 >
-                   {isWiping ? t("settings.erasing") : t("settings.wipeConfirmBtn")}
-                 </Button>
-              </div>
-
-           </div>
-        </div>
-      )}
-
+      <ConfirmDialog
+        open={showWipeDialog}
+        onOpenChange={setShowWipeDialog}
+        tone="destructive"
+        icon={ShieldAlert}
+        title={t("settings.wipeConfirmTitle")}
+        description={emphasize(t("settings.wipeConfirmDesc"))}
+        confirmLabel={t("settings.wipeConfirmBtn")}
+        onConfirm={handleWipeConfirm}
+      />
     </AppLayout>
   );
 }

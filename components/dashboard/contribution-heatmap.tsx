@@ -172,10 +172,10 @@ export function ContributionHeatmap({
 
   return (
     <Card className="flex flex-col w-full h-full md:overflow-hidden min-h-0 border-border">
-      <CardHeader className="pb-0 p-3 xl:p-4 shrink-0">
+      <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-xs xl:text-sm flex items-center gap-1.5">
-            <Activity className="h-3.5 w-3.5 xl:h-4 xl:w-4 text-primary" />
+          <CardTitle>
+            <Activity className="text-primary" />
             {t("dashboard.heatmap")}
           </CardTitle>
           <div className="flex items-center gap-1.5 text-[8px] xl:text-[10px] text-muted-foreground">
