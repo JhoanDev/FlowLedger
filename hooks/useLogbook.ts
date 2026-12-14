@@ -3,6 +3,7 @@ import { getCalendarDays, type CalendarDay } from "@/services/logbookService";
 import { getActivitiesByDate } from "@/services/dashboard"; // Reuse detailed sessions fetcher
 import type { ActivityEntry } from "@/types";
 import { isTauri } from "@/services/tauri";
+import { toLocalISODate } from "@/lib/format";
 
 export function useLogbook() {
   const [currentMonth, setCurrentMonth] = useState<Date>(() => {
@@ -79,7 +80,8 @@ export function useLogbook() {
   const goToToday = useCallback(() => {
     const now = isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z");
     setCurrentMonth(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
-    setSelectedDate(now.toISOString().split("T")[0]);
+    // Local calendar date (toISOString() is UTC and can be off by one near midnight).
+    setSelectedDate(isTauri() ? toLocalISODate(now) : now.toISOString().split("T")[0]);
   }, []);
 
   const refetchActivities = useCallback(async () => {

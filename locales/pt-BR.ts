@@ -267,6 +267,11 @@ const ptBR = {
     noNotes: "Sem anotações.",
     noSessionsDate: "Nenhuma sessão registrada nesta data.",
     selectDay: "Selecione um dia no calendário para ver seu diário.",
+    selectDayTitle: "Escolha um dia",
+    daySummary_one: "{{count}} sessão · {{duration}}",
+    daySummary_other: "{{count}} sessões · {{duration}}",
+    dayCell: "{{date}}: {{duration}}",
+    monthTotal: "{{hours}} neste mês",
   },
 
   // ─── Settings ────────────────────────────────────────────────

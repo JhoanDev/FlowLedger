@@ -267,6 +267,11 @@ const en = {
     noNotes: "No notes.",
     noSessionsDate: "No sessions recorded on this date.",
     selectDay: "Select a day from the calendar to view its diary.",
+    selectDayTitle: "Pick a day",
+    daySummary_one: "{{count}} session · {{duration}}",
+    daySummary_other: "{{count}} sessions · {{duration}}",
+    dayCell: "{{date}}: {{duration}}",
+    monthTotal: "{{hours}} this month",
   },
 
   // ─── Settings ────────────────────────────────────────────────

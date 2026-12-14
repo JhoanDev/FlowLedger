@@ -23,10 +23,9 @@ export default function LogbookPage() {
   const { t } = useTranslation();
 
   return (
-    <AppLayout title={t("logbook.title")}>
-      <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 h-auto lg:h-full lg:overflow-hidden w-full max-w-full">
-        {/* Left Column: Calendar (Flexible width to keep big modern squares) */}
-        <div className="flex-none lg:flex-1 min-w-0 h-auto lg:h-full">
+    <AppLayout title={t("logbook.title")} subtitle={t("logbook.subtitle")}>
+      <div className="grid h-auto w-full grid-cols-1 gap-4 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:gap-6">
+        <div className="min-h-0 min-w-0">
           <LogbookCalendar
             currentMonth={currentMonth}
             days={calendarDays}
@@ -39,8 +38,7 @@ export default function LogbookPage() {
           />
         </div>
 
-        {/* Right Column: Diary Review (Equal width panel) */}
-        <div className="flex-none lg:flex-[1.2] min-w-0 flex flex-col h-auto lg:h-full">
+        <div className="min-h-0 min-w-0">
           <SessionReviewList
             date={selectedDate}
             activities={selectedActivities}
