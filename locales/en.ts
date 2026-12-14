@@ -312,6 +312,15 @@ const en = {
     wipeConfirmBtn: "Yes, Wipe everything",
     erasing: "Erasing...",
     savedInstantly: "Saved instantly",
+    saved: "Saved",
+    data: "Data",
+    exportDesc: "Save a copy of the database to a .db file.",
+    restoreDesc: "Replace current data with a backup.",
+    dangerZone: "Danger zone",
+    wipeDesc: "Permanently deletes every session, project, tag and goal on this machine.",
+    about: "About",
+    version: "Version {{version}}",
+    localFirst: "Local-first · your data never leaves this machine.",
   },
 
   // ─── Command Palette ─────────────────────────────────────────

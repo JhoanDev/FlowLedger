@@ -312,6 +312,15 @@ const ptBR = {
     wipeConfirmBtn: "Sim, apagar tudo",
     erasing: "Apagando...",
     savedInstantly: "Salvo instantaneamente",
+    saved: "Salvo",
+    data: "Dados",
+    exportDesc: "Salve uma cópia do banco de dados em um arquivo .db.",
+    restoreDesc: "Substitua os dados atuais por um backup.",
+    dangerZone: "Zona de perigo",
+    wipeDesc: "Exclui permanentemente todas as sessões, projetos, tags e metas desta máquina.",
+    about: "Sobre",
+    version: "Versão {{version}}",
+    localFirst: "Local-first · seus dados nunca saem desta máquina.",
   },
 
   // ─── Command Palette ─────────────────────────────────────────

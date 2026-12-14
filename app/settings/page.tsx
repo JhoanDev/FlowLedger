@@ -1,35 +1,130 @@
 "use client";
 
 import * as React from "react";
-import { AppLayout } from "@/components/layout/app-layout";
-import { getSettings, exportDataVault, importDataVault, wipeAllData } from "@/services/settingsService";
-import type { ThemeOption, LanguageOption, TimeFormatOption } from "@/types";
-import { Palette, Globe, Clock, ShieldAlert, Monitor, Moon, Sun, Download, Upload, Trash2, CheckCircle2 } from "lucide-react";
-import { motion } from "motion/react";
-import { cn } from "@/lib/utils";
-import { useSettings } from "@/providers/settings-provider";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Database,
+  Download,
+  Monitor,
+  Moon,
+  Palette,
+  ShieldAlert,
+  Sun,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useToast } from "@/providers/toast-provider";
+import { AppLayout } from "@/components/layout/app-layout";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { duration, ease, fadeUp, stagger } from "@/lib/motion";
 import { emphasize } from "@/lib/rich-text";
+import { useSettings } from "@/providers/settings-provider";
+import { useToast } from "@/providers/toast-provider";
+import { exportDataVault, importDataVault, wipeAllData } from "@/services/settingsService";
+import type { AppSettings, DateFormatOption, LanguageOption, ThemeOption, TimeFormatOption } from "@/types";
 
-// silence unused import warning – getSettings may be used in future refactor
-void getSettings;
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const appVersion = process.env.NEXT_PUBLIC_APP_VERSION || "";
+
+/* ─── Layout helpers ────────────────────────────────────────────── */
+
+function Section({
+  icon: Icon,
+  title,
+  tone,
+  children,
+}: {
+  icon: React.ElementType;
+  title: string;
+  tone?: "danger";
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.section variants={fadeUp} className="space-y-3">
+      <h2
+        className={cn(
+          "flex items-center gap-2 px-1 text-xs font-medium",
+          tone === "danger" ? "text-destructive" : "text-muted-foreground"
+        )}
+      >
+        <Icon className="h-3.5 w-3.5" aria-hidden />
+        {title}
+      </h2>
+      <div
+        className={cn(
+          "divide-y rounded-lg border bg-card emissive-border",
+          tone === "danger" ? "divide-destructive/20 border-destructive/30" : "divide-border border-border"
+        )}
+      >
+        {children}
+      </div>
+    </motion.section>
+  );
+}
+
+function Row({
+  label,
+  description,
+  control,
+  htmlFor,
+}: {
+  label: string;
+  description?: React.ReactNode;
+  control: React.ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
+      <div className="min-w-0 space-y-0.5">
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
+            {label}
+          </label>
+        ) : (
+          <p className="text-sm font-medium text-foreground">{label}</p>
+        )}
+        {description && (
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+      <div className="shrink-0">{control}</div>
+    </div>
+  );
+}
+
+/* ─── Page ──────────────────────────────────────────────────────── */
 
 export default function SettingsPage() {
-  const { settings, updateSetting, isLoading: isLoadingInitial } = useSettings();
+  const { settings, updateSetting } = useSettings();
   const { t } = useTranslation();
   const toast = useToast();
 
   const [isExporting, setIsExporting] = React.useState(false);
   const [isImporting, setIsImporting] = React.useState(false);
-  const [saveSuccess, setSaveSuccess] = React.useState(false);
+  const [showWipeDialog, setShowWipeDialog] = React.useState(false);
+  const [savedPulse, setSavedPulse] = React.useState(0);
+  const strictId = React.useId();
 
-  const handleUpdate = async <K extends keyof NonNullable<typeof settings>>(key: K, value: NonNullable<typeof settings>[K]) => {
-    if (!settings) return;
+  // Hide the "Saved" pill 1.8s after the latest change.
+  React.useEffect(() => {
+    if (!savedPulse) return;
+    const timer = setTimeout(() => setSavedPulse(0), 1800);
+    return () => clearTimeout(timer);
+  }, [savedPulse]);
+
+  const handleUpdate = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    if (!settings || settings[key] === value) return;
     await updateSetting(key, value);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2000);
+    setSavedPulse((n) => n + 1);
   };
 
   const handleExport = async () => {
@@ -48,228 +143,171 @@ export default function SettingsPage() {
     else if (result === "failed") toast.error(t("toast.restoreFailed"), t("toast.tryAgain"));
   };
 
-  const [showWipeDialog, setShowWipeDialog] = React.useState(false);
-
   const handleWipeConfirm = async () => {
     const ok = await wipeAllData();
     if (ok) toast.success(t("toast.wipeSuccess"));
     else toast.error(t("toast.wipeFailed"), t("toast.tryAgain"));
   };
 
+  const savedIndicator = (
+    <AnimatePresence>
+      {savedPulse > 0 && (
+        <motion.span
+          key="saved"
+          role="status"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: duration.base, ease: ease.out }}
+          className="inline-flex items-center gap-1.5 rounded-full bg-success-muted px-2.5 py-1 text-xs font-medium text-success-muted-foreground"
+        >
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+          {t("settings.saved")}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+
   return (
-    <AppLayout title={t("settings.title")} subtitle={t("settings.subtitle")}>
-      <div className="max-w-[1400px] mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
-        {/* Left Column */}
-        <div className="space-y-8">
-          {/* Section: Appearance */}
-          <section className="space-y-4">
-             <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                  <Palette className="w-4 h-4" /> {t("settings.appearance")}
-                </h3>
-             </div>
-             
-             <div className="bg-card border border-border rounded-xl divide-y divide-border">
-                {/* Theme Row */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-6 gap-4 sm:gap-6">
-                   <div>
-                     <p className="text-base font-semibold text-foreground">{t("settings.theme")}</p>
-                     <p className="text-sm text-muted-foreground mt-1">{t("settings.themeDesc")}</p>
-                   </div>
-                   <div className="relative flex p-0.5 xl:p-1 bg-accent/30 rounded-[10px] shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
-                      <button
-                        onClick={() => handleUpdate("theme", "light")}
-                        className={cn("relative z-10 flex flex-1 items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200", settings?.theme === "light" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground cursor-pointer")}
-                      >
-                        <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> {t("settings.light")}
-                        {settings?.theme === "light" && <motion.span layoutId="settings-theme" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                      <button
-                        onClick={() => handleUpdate("theme", "dark")}
-                        className={cn("relative z-10 flex flex-1 items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200", settings?.theme === "dark" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground cursor-pointer")}
-                      >
-                        <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> {t("settings.dark")}
-                        {settings?.theme === "dark" && <motion.span layoutId="settings-theme" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                      <button
-                        onClick={() => handleUpdate("theme", "system")}
-                        className={cn("relative z-10 flex flex-1 items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200", settings?.theme === "system" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground cursor-pointer")}
-                      >
-                        <Monitor className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> {t("settings.system")}
-                        {settings?.theme === "system" && <motion.span layoutId="settings-theme" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                   </div>
-                </div>
+    <AppLayout title={t("settings.title")} subtitle={t("settings.subtitle")} actions={savedIndicator}>
+      <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="w-full max-w-3xl space-y-8 pb-4">
+        <Section icon={Palette} title={t("settings.appearance")}>
+          <Row
+            label={t("settings.theme")}
+            description={t("settings.themeDesc")}
+            control={
+              <SegmentedControl<ThemeOption>
+                size="sm"
+                value={settings?.theme ?? "system"}
+                onChange={(v) => handleUpdate("theme", v)}
+                aria-label={t("settings.theme")}
+                options={[
+                  { value: "light", label: t("settings.light"), icon: Sun },
+                  { value: "dark", label: t("settings.dark"), icon: Moon },
+                  { value: "system", label: t("settings.system"), icon: Monitor },
+                ]}
+              />
+            }
+          />
+          <Row
+            label={t("settings.language")}
+            description={t("settings.languageDesc")}
+            control={
+              <SegmentedControl<LanguageOption>
+                size="sm"
+                value={settings?.language ?? "en"}
+                onChange={(v) => handleUpdate("language", v)}
+                aria-label={t("settings.language")}
+                options={[
+                  { value: "en", label: "English" },
+                  { value: "pt", label: "Português" },
+                ]}
+              />
+            }
+          />
+        </Section>
 
-                {/* Language Row — NOW ACTIVE */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-6 gap-4 sm:gap-6">
-                   <div>
-                     <p className="text-base font-semibold text-foreground">{t("settings.language")}</p>
-                     <p className="text-sm text-muted-foreground mt-1 flex items-center gap-2">
-                       <Globe className="w-3.5 h-3.5 shrink-0" />
-                       {t("settings.languageDesc")}
-                     </p>
-                   </div>
-                   <div className="relative flex p-0.5 xl:p-1 bg-accent/30 rounded-[10px] shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
-                      <button
-                        onClick={() => handleUpdate("language", "en")}
-                        className={cn("relative z-10 flex-1 text-center px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 cursor-pointer", settings?.language === "en" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        English
-                        {settings?.language === "en" && <motion.span layoutId="settings-language" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                      <button
-                        onClick={() => handleUpdate("language", "pt")}
-                        className={cn("relative z-10 flex-1 text-center px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 cursor-pointer", settings?.language === "pt" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        Português
-                        {settings?.language === "pt" && <motion.span layoutId="settings-language" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                   </div>
-                </div>
-             </div>
-          </section>
+        <Section icon={Clock} title={t("settings.session")}>
+          <Row
+            label={t("settings.timeFormat")}
+            description={t("settings.timeFormatDesc")}
+            control={
+              <SegmentedControl<TimeFormatOption>
+                size="sm"
+                value={settings?.timeFormat ?? "24h"}
+                onChange={(v) => handleUpdate("timeFormat", v)}
+                aria-label={t("settings.timeFormat")}
+                options={[
+                  { value: "12h", label: "12h · 2:30 PM" },
+                  { value: "24h", label: "24h · 14:30" },
+                ]}
+              />
+            }
+          />
+          <Row
+            label={t("settings.dateFormat")}
+            description={t("settings.dateFormatDesc")}
+            control={
+              <SegmentedControl<DateFormatOption>
+                size="sm"
+                value={settings?.dateFormat ?? "BR"}
+                onChange={(v) => handleUpdate("dateFormat", v)}
+                aria-label={t("settings.dateFormat")}
+                options={[
+                  { value: "US", label: "MM/DD" },
+                  { value: "BR", label: "DD/MM" },
+                ]}
+              />
+            }
+          />
+          <Row
+            label={t("settings.strictMode")}
+            description={t("settings.strictModeDesc")}
+            htmlFor={strictId}
+            control={
+              <Switch
+                id={strictId}
+                checked={!!settings?.strictModeDefault}
+                onCheckedChange={(v) => handleUpdate("strictModeDefault", v)}
+                aria-label={t("settings.strictMode")}
+              />
+            }
+          />
+        </Section>
 
-          {/* Section: Session Config */}
-          <section className="space-y-4">
-             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-               <Clock className="w-4 h-4" /> {t("settings.session")}
-             </h3>
-             
-             <div className="bg-card border border-border rounded-xl divide-y divide-border">
-                {/* Time Format */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-6 gap-4 sm:gap-6">
-                   <div>
-                     <p className="text-base font-semibold text-foreground">{t("settings.timeFormat")}</p>
-                     <p className="text-sm text-muted-foreground mt-1">{t("settings.timeFormatDesc")}</p>
-                   </div>
-                   <div className="relative flex p-0.5 xl:p-1 bg-accent/30 rounded-[10px] shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
-                      <button 
-                        onClick={() => handleUpdate("timeFormat", "12h")} 
-                        className={cn("relative z-10 flex-1 text-center px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 whitespace-nowrap cursor-pointer", settings?.timeFormat === "12h" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        12 AM
-                        {settings?.timeFormat === "12h" && <motion.span layoutId="settings-time" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                      <button 
-                        onClick={() => handleUpdate("timeFormat", "24h")} 
-                        className={cn("relative z-10 flex-1 text-center px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 whitespace-nowrap cursor-pointer", settings?.timeFormat === "24h" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        24:00
-                        {settings?.timeFormat === "24h" && <motion.span layoutId="settings-time" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                   </div>
-                </div>
-
-                {/* Date Format */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-6 gap-4 sm:gap-6">
-                   <div>
-                     <p className="text-base font-semibold text-foreground">{t("settings.dateFormat")}</p>
-                     <p className="text-sm text-muted-foreground mt-1">{t("settings.dateFormatDesc")}</p>
-                   </div>
-                   <div className="relative flex p-0.5 xl:p-1 bg-accent/30 rounded-[10px] shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
-                      <button 
-                        onClick={() => handleUpdate("dateFormat", "US")} 
-                        className={cn("relative z-10 flex-1 text-center px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 whitespace-nowrap cursor-pointer", settings?.dateFormat === "US" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        US (MM/DD)
-                        {settings?.dateFormat === "US" && <motion.span layoutId="settings-date" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                      <button 
-                        onClick={() => handleUpdate("dateFormat", "BR")} 
-                        className={cn("relative z-10 flex-1 text-center px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 whitespace-nowrap cursor-pointer", settings?.dateFormat === "BR" ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        BR (DD/MM)
-                        {settings?.dateFormat === "BR" && <motion.span layoutId="settings-date" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                   </div>
-                </div>
-
-                {/* Strict Mode */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-6 gap-4 sm:gap-6">
-                   <div>
-                     <p className="text-base font-semibold text-foreground">{t("settings.strictMode")}</p>
-                     <p className="text-sm text-muted-foreground mt-1">{t("settings.strictModeDesc")}</p>
-                   </div>
-                   <div className="relative flex p-0.5 xl:p-1 bg-accent/30 rounded-[10px] shrink-0 w-full sm:w-auto mt-2 sm:mt-0">
-                      <button 
-                        onClick={() => handleUpdate("strictModeDefault", false)} 
-                        className={cn("relative z-10 flex-1 text-center px-6 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 cursor-pointer", !settings?.strictModeDefault ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        {t("common.off")}
-                        {!settings?.strictModeDefault && <motion.span layoutId="settings-strict" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                      <button 
-                        onClick={() => handleUpdate("strictModeDefault", true)} 
-                        className={cn("relative z-10 flex-1 text-center px-6 py-2 text-xs sm:text-sm font-bold rounded-lg transition-colors duration-200 cursor-pointer", settings?.strictModeDefault ? "text-primary-foreground cursor-default" : "text-muted-foreground hover:text-foreground")}
-                      >
-                        {t("common.on")}
-                        {settings?.strictModeDefault && <motion.span layoutId="settings-strict" className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
-                      </button>
-                   </div>
-                </div>
-             </div>
-          </section>
-        </div>
-
-        {/* Right Column */}
-        <div className="space-y-8 flex flex-col h-full">
-          {/* Section: Data Vault */}
-          <section className="space-y-4 flex-1">
-             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-               <ShieldAlert className="w-4 h-4 text-success" /> {t("settings.dataVault")}
-             </h3>
-             
-             <div className="bg-card border border-border rounded-xl p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 h-[calc(100%-32px)] justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground mb-4 sm:mb-6 leading-relaxed">
-                    {t("settings.dataVaultDesc")}
-                  </p>
-                  
-                  <div className="grid grid-cols-2 gap-2 sm:gap-4">
-                     <button 
-                       onClick={handleExport} disabled={isExporting}
-                       className="flex items-center justify-center gap-1.5 sm:gap-2 h-12 sm:h-14 bg-accent/30 hover:bg-accent/60 border border-border rounded-lg text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                     >
-                       <Upload className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
-                       {isExporting ? t("settings.exporting") : t("settings.export")}
-                     </button>
-                     
-                     <button 
-                       onClick={handleImport} disabled={isImporting}
-                       className="flex items-center justify-center gap-1.5 sm:gap-2 h-12 sm:h-14 bg-accent/30 hover:bg-accent/60 border border-border rounded-lg text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                     >
-                       <Download className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
-                       {isImporting ? t("settings.restoring") : t("settings.restore")}
-                     </button>
-                  </div>
-                </div>
-
-                <div className="pt-4 sm:pt-6 border-t border-border flex flex-col xl:flex-row items-center justify-between gap-4">
-                   <div className="text-xs sm:text-sm text-foreground font-medium text-center xl:text-left">
-                     {t("settings.wipeWarning")}
-                   </div>
-                   <button 
-                     onClick={() => setShowWipeDialog(true)}
-                     className="flex items-center gap-2 px-6 h-12 bg-destructive/10 hover:bg-destructive text-destructive hover:text-destructive-foreground border border-destructive/20 rounded-lg text-sm font-bold transition-colors shrink-0 w-full xl:w-auto justify-center cursor-pointer"
-                   >
-                     <Trash2 className="w-4 h-4 shrink-0" />
-                     {t("settings.wipeData")}
-                   </button>
-                </div>
-             </div>
-          </section>
-
-          {/* Action Footer */}
-          <div className="flex justify-end items-center gap-4 pt-2">
-             <span className={cn("text-sm font-bold text-success flex items-center gap-2 transition-opacity duration-300", saveSuccess ? "opacity-100" : "opacity-0")}>
-                <CheckCircle2 className="w-5 h-5" /> {t("settings.savedInstantly")}
-             </span>
+        <Section icon={Database} title={t("settings.data")}>
+          <div className="px-4 py-4 sm:px-5">
+            <p className="flex items-start gap-2 rounded-md bg-success-muted/60 px-3 py-2 text-[13px] leading-5 text-success-muted-foreground">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              {t("settings.dataVaultDesc")}
+            </p>
           </div>
-        </div>
+          <Row
+            label={t("settings.export")}
+            description={t("settings.exportDesc")}
+            control={
+              <Button variant="outline" size="sm" onClick={handleExport} loading={isExporting}>
+                {!isExporting && <Upload className="h-4 w-4" />}
+                {isExporting ? t("settings.exporting") : t("settings.export")}
+              </Button>
+            }
+          />
+          <Row
+            label={t("settings.restore")}
+            description={t("settings.restoreDesc")}
+            control={
+              <Button variant="outline" size="sm" onClick={handleImport} loading={isImporting}>
+                {!isImporting && <Download className="h-4 w-4" />}
+                {isImporting ? t("settings.restoring") : t("settings.restore")}
+              </Button>
+            }
+          />
+        </Section>
 
-      </div>
+        <Section icon={AlertTriangle} title={t("settings.dangerZone")} tone="danger">
+          <Row
+            label={t("settings.wipeData")}
+            description={t("settings.wipeDesc")}
+            control={
+              <Button variant="destructive" size="sm" onClick={() => setShowWipeDialog(true)}>
+                <Trash2 className="h-4 w-4" />
+                {t("settings.wipeData")}
+              </Button>
+            }
+          />
+        </Section>
+
+        <motion.footer variants={fadeUp} className="flex items-center gap-3 px-1 pt-2 text-xs text-muted-foreground">
+          <img src={`${basePath}/flowledger-mark-light.svg`} alt="" width={24} height={24} className="block dark:hidden" />
+          <img src={`${basePath}/flowledger-mark-dark.svg`} alt="" width={24} height={24} className="hidden dark:block" />
+          <div>
+            <p className="font-medium text-foreground">
+              FlowLedger{appVersion && <span className="ml-1.5 font-normal text-muted-foreground">{t("settings.version", { version: appVersion })}</span>}
+            </p>
+            <p>{t("settings.localFirst")}</p>
+          </div>
+        </motion.footer>
+      </motion.div>
 
       <ConfirmDialog
         open={showWipeDialog}

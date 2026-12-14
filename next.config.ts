@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { version } from "./package.json";
 
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
 
@@ -20,6 +21,8 @@ const nextConfig: NextConfig = {
   }),
   env: {
     NEXT_PUBLIC_BASE_PATH: isGitHubPages ? pagesBasePath : "",
+    // Shown in Settings → About (only the version string reaches the client).
+    NEXT_PUBLIC_APP_VERSION: version,
   },
 };
 
