@@ -41,6 +41,9 @@ export function ConfirmDialog({
     try {
       await onConfirm();
       onOpenChange(false);
+    } catch (err) {
+      // Stay open so the user can retry; the caller surfaces the error (toast).
+      console.error(err);
     } finally {
       setBusy(false);
     }
