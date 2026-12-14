@@ -1,26 +1,57 @@
 "use client";
 
 import * as React from "react";
+import { Check, CheckCircle2, Star } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, Star } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import type { SessionReviewData } from "@/types";
-import { useTranslation } from "react-i18next";
 
 export type { SessionReviewData };
 
 interface SessionReviewFormProps {
   onSave: (data: SessionReviewData) => void | Promise<void>;
+  /** Start / end / total summary rendered above the rating. */
+  summary?: React.ReactNode;
   className?: string;
 }
 
-export function SessionReviewForm({ onSave, className }: SessionReviewFormProps) {
+export function StarRatingInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t } = useTranslation();
+  const [hover, setHover] = React.useState(0);
+  const shown = hover || value;
+  return (
+    <div className="flex items-center gap-1" role="group" aria-label={t("session.rating")} onMouseLeave={() => setHover(0)}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          aria-label={t("session.ratingValue", { value: n })}
+          aria-pressed={value === n}
+          onClick={() => onChange(n)}
+          onMouseEnter={() => setHover(n)}
+          className="rounded-md p-1 transition-transform duration-150 hover:scale-110 active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Star
+            className={cn(
+              "h-8 w-8 transition-colors duration-150",
+              shown >= n ? "fill-warning text-warning" : "fill-transparent text-muted-foreground/40"
+            )}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SessionReviewForm({ onSave, summary, className }: SessionReviewFormProps) {
+  const { t } = useTranslation();
   const [rating, setRating] = React.useState(0);
-  const [hoverRating, setHoverRating] = React.useState(0);
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const { t } = useTranslation();
+  const notesId = React.useId();
 
   const handleSave = async () => {
     if (rating === 0 || saving) return;
@@ -33,67 +64,40 @@ export function SessionReviewForm({ onSave, className }: SessionReviewFormProps)
   };
 
   return (
-    <Card className={cn("flex flex-col h-auto lg:h-full", className)}>
-      <CardHeader>
-        <CardTitle>
-          <Check className="text-primary" />
-          {t("session.review")}
-        </CardTitle>
-        <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">
-          {t("session.rating")}
-        </p>
-      </CardHeader>
-
-      <CardContent className="flex-1 flex flex-col gap-5 min-h-0 md:overflow-y-auto">
-        {/* Rating */}
-        <div className="flex items-center gap-3 py-2">
-          {[1, 2, 3, 4, 5].map((num) => (
-            <button
-              key={num}
-              onClick={() => setRating(num)}
-              onMouseEnter={() => setHoverRating(num)}
-              onMouseLeave={() => setHoverRating(0)}
-              className="transition-all duration-200 outline-none hover:scale-110 active:scale-95"
-            >
-              <Star
-                className={cn(
-                  "w-10 h-10 transition-all duration-200",
-                  (hoverRating || rating) >= num
-                    ? "fill-primary text-primary"
-                    : "text-muted fill-transparent hover:text-muted-foreground"
-                )}
-              />
-            </button>
-          ))}
+    <Card className={cn("w-full p-6", className)}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-success-muted text-success-muted-foreground">
+          <CheckCircle2 className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold tracking-tight">{t("session.sessionComplete")}</h2>
+          <p className="text-[13px] text-muted-foreground">{t("session.reviewSubtitle")}</p>
         </div>
+      </div>
 
-        {/* Notes */}
-        <div className="flex-1 flex flex-col min-h-0">
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2 block">
-            {t("session.notes")}
-          </label>
+      {summary && <div className="mt-5">{summary}</div>}
+
+      <div className="mt-6 space-y-5">
+        <Field label={t("session.rating")}>
+          <StarRatingInput value={rating} onChange={setRating} />
+        </Field>
+
+        <Field label={t("session.notes")} htmlFor={notesId}>
           <textarea
+            id={notesId}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder={`${t("session.notes")}... (${t("common.optional")})`}
-            className="flex-1 min-h-0 bg-transparent p-4 text-sm rounded-lg border border-input focus:ring-2 focus:ring-ring/50 focus:border-ring outline-none placeholder:text-muted-foreground resize-none transition-all duration-200"
+            placeholder={`${t("session.notes")}… (${t("common.optional")})`}
+            rows={4}
+            className="w-full resize-none rounded-md border border-input bg-background/40 px-3 py-2.5 text-sm leading-relaxed text-foreground outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-muted-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
           />
-        </div>
+        </Field>
+      </div>
 
-        {/* Save */}
-        <div className="pt-4 border-t border-border shrink-0">
-          <Button
-            onClick={handleSave}
-            disabled={rating === 0}
-            loading={saving}
-            className="w-full gap-2.5 text-sm"
-            size="lg"
-          >
-            {!saving && <Check className="h-4 w-4" />}
-            {t("session.save")}
-          </Button>
-        </div>
-      </CardContent>
+      <Button onClick={handleSave} disabled={rating === 0} loading={saving} className="mt-6 w-full" size="lg">
+        {!saving && <Check className="h-4 w-4" />}
+        {t("session.save")}
+      </Button>
     </Card>
   );
 }

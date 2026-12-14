@@ -1,10 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useSettings } from "@/providers/settings-provider";
+import { AnimatePresence, motion } from "motion/react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
+import { popover } from "@/lib/motion";
+import { parseLocalDate, resolveLocale, toLocalISODate } from "@/lib/format";
+import { useSettings } from "@/providers/settings-provider";
 
 interface DatePickerProps {
   value: string; // YYYY-MM-DD
@@ -12,214 +15,177 @@ interface DatePickerProps {
   className?: string;
 }
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
-const DAY_NAMES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate();
-}
-
-function getFirstDayOfMonth(year: number, month: number) {
-  return new Date(year, month, 1).getDay();
-}
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function DatePicker({ value, onChange, className }: DatePickerProps) {
   const { settings } = useSettings();
   const { t, i18n } = useTranslation();
-  
-  const uiLocale = i18n.language || "en-US";
+  const locale = resolveLocale(i18n.language);
   const dateFormat = settings?.dateFormat || "US";
-
-  const monthNames = React.useMemo(() => {
-    return Array.from({ length: 12 }, (_, i) => {
-      const name = new Date(2024, i, 1).toLocaleDateString(uiLocale, { month: "long" });
-      return name.charAt(0).toUpperCase() + name.slice(1);
-    });
-  }, [uiLocale]);
-
-  const dayNames = React.useMemo(() => {
-    return Array.from({ length: 7 }, (_, i) => {
-      const name = new Date(2024, 0, 7 + i).toLocaleDateString(uiLocale, { weekday: "short" });
-      const clean = name.replace(/\./g, "").slice(0, 2);
-      return clean.charAt(0).toUpperCase() + clean.slice(1);
-    });
-  }, [uiLocale]);
 
   const [isOpen, setIsOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
-  // Parse initial value or default to today
-  const initDate = value ? new Date(value + "T12:00:00") : new Date();
-  
-  const [currentMonth, setCurrentMonth] = React.useState(initDate.getMonth());
-  const [currentYear, setCurrentYear] = React.useState(initDate.getFullYear());
-
-  React.useEffect(() => {
-    if (value) {
-      const d = new Date(value + "T12:00:00");
-      setCurrentMonth(d.getMonth());
-      setCurrentYear(d.getFullYear());
-    }
-  }, [value]);
+  const initial = value ? parseLocalDate(value) : new Date();
+  const [month, setMonth] = React.useState(initial.getMonth());
+  const [year, setYear] = React.useState(initial.getFullYear());
 
   React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+    if (!isOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setIsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
-    }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [isOpen]);
 
-  const handlePrevMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (currentMonth === 0) {
-      setCurrentMonth(11);
-      setCurrentYear(y => y - 1);
-    } else {
-      setCurrentMonth(m => m - 1);
-    }
+  const monthLabel = capitalize(new Date(year, month, 1).toLocaleDateString(locale, { month: "long", year: "numeric" }));
+  const dayNames = React.useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) =>
+        capitalize(new Date(2024, 0, 7 + i).toLocaleDateString(locale, { weekday: "short" }).replace(/\./g, "").slice(0, 2))
+      ),
+    [locale]
+  );
+
+  const shiftMonth = (delta: number) => {
+    const d = new Date(year, month + delta, 1);
+    setMonth(d.getMonth());
+    setYear(d.getFullYear());
   };
 
-  const handleNextMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (currentMonth === 11) {
-      setCurrentMonth(0);
-      setCurrentYear(y => y + 1);
-    } else {
-      setCurrentMonth(m => m + 1);
-    }
-  };
-
-  const selectDate = (date: Date) => {
-    const yyyy = date.getFullYear();
-    const mm = String(date.getMonth() + 1).padStart(2, "0");
-    const dd = String(date.getDate()).padStart(2, "0");
-    onChange(`${yyyy}-${mm}-${dd}`);
+  const select = (d: Date) => {
+    onChange(toLocalISODate(d));
     setIsOpen(false);
+    triggerRef.current?.focus();
   };
 
-  const handleSelectDay = (day: number) => {
-    selectDate(new Date(currentYear, currentMonth, day, 12, 0, 0));
-  };
+  const todayIso = toLocalISODate(new Date());
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  const selectToday = () => {
-    selectDate(new Date());
-  };
-
-  const selectYesterday = () => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    selectDate(d);
-  };
-
-  const toggleOpen = () => setIsOpen(prev => !prev);
-
-  // Calendar grid math
-  const daysInMonth = getDaysInMonth(currentYear, currentMonth);
-  const firstDay = getFirstDayOfMonth(currentYear, currentMonth);
-  const blanks = Array.from({ length: firstDay });
-  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-
-  // Formatting display
-  let displayDate = t("common.date") || "Date";
+  let display = t("common.date");
   if (value) {
     const [y, m, d] = value.split("-");
-    displayDate = dateFormat === "BR" ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
+    display = dateFormat === "BR" ? `${d}/${m}/${y}` : `${m}/${d}/${y}`;
   }
+
+  const navBtn =
+    "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const quickBtn =
+    "flex-1 rounded-md bg-muted/70 py-1.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div className={cn("relative", className)} ref={containerRef}>
       <button
+        ref={triggerRef}
         type="button"
-        onClick={toggleOpen}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => {
+          // Re-centre the calendar on the selected value when opening.
+          if (!isOpen && value) {
+            const d = parseLocalDate(value);
+            setMonth(d.getMonth());
+            setYear(d.getFullYear());
+          }
+          setIsOpen(!isOpen);
+        }}
         className={cn(
-          "flex items-center gap-2 h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm font-medium transition-all duration-200 hover:bg-accent/30 focus:outline-none focus:ring-2 focus:ring-ring/50",
-          isOpen && "ring-2 ring-ring/50 border-ring"
+          "flex h-10 w-full items-center gap-2 rounded-md border border-input bg-background/40 px-3 text-sm",
+          "transition-[border-color,box-shadow] duration-150 hover:border-muted-foreground/40",
+          "outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
+          isOpen && "border-ring ring-2 ring-ring/30"
         )}
       >
-        <CalendarIcon className="w-4 h-4 text-muted-foreground shrink-0" />
-        <span className={!value ? "text-muted-foreground" : "text-foreground tabular-nums tracking-wide"}>
-          {displayDate}
-        </span>
+        <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className={cn("truncate tabular-nums", value ? "text-foreground" : "text-muted-foreground")}>{display}</span>
       </button>
 
-      {isOpen && (
-        <div className="absolute top-full left-0 mt-2 z-50 w-[280px] rounded-xl border border-border bg-card/95 backdrop-blur-md emissive-border animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="p-3">
-            {/* Quick Actions */}
-            <div className="flex gap-2 mb-3 pb-3 border-b border-border/50">
-              <button 
-                onClick={selectToday}
-                className="flex-1 py-1.5 text-xs font-semibold rounded-md bg-accent/50 hover:bg-accent text-foreground transition-colors"
-              >
-                {t("common.today") || "Hoje"}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            role="dialog"
+            aria-label={t("common.date")}
+            variants={popover}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            style={{ transformOrigin: "top left" }}
+            className="absolute left-0 top-full z-50 mt-2 w-[272px] rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-overlay"
+          >
+            <div className="mb-3 flex gap-2 border-b border-border pb-3">
+              <button type="button" className={quickBtn} onClick={() => select(new Date())}>
+                {t("common.today")}
               </button>
-              <button 
-                onClick={selectYesterday}
-                className="flex-1 py-1.5 text-xs font-semibold rounded-md bg-accent/50 hover:bg-accent text-foreground transition-colors"
+              <button
+                type="button"
+                className={quickBtn}
+                onClick={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() - 1);
+                  select(d);
+                }}
               >
-                {t("common.yesterday") || "Ontem"}
+                {t("common.yesterday")}
               </button>
             </div>
 
-            {/* Header */}
-            <div className="flex items-center justify-between mb-4">
-              <button
-                type="button"
-                onClick={handlePrevMonth}
-                className="p-1 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
+            <div className="mb-2 flex items-center justify-between">
+              <button type="button" className={navBtn} onClick={() => shiftMonth(-1)} aria-label={t("common.previousMonth")}>
+                <ChevronLeft className="h-4 w-4" />
               </button>
-              <div className="text-sm font-bold text-foreground capitalize">
-                {monthNames[currentMonth]} {currentYear}
-              </div>
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                className="p-1 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
+              <span className="text-sm font-semibold" aria-live="polite">{monthLabel}</span>
+              <button type="button" className={navBtn} onClick={() => shiftMonth(1)} aria-label={t("common.nextMonth")}>
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Weekdays */}
-            <div className="grid grid-cols-7 gap-1 mb-2">
+            <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden>
               {dayNames.map((d, i) => (
-                <div key={`${d}-${i}`} className="text-center text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                <span key={i} className="text-center text-[10px] font-medium text-muted-foreground">
                   {d}
-                </div>
+                </span>
               ))}
             </div>
 
-            {/* Days Grid */}
             <div className="grid grid-cols-7 gap-1">
-              {blanks.map((_, i) => (
-                <div key={`blank-${i}`} className="h-8 w-8" />
+              {Array.from({ length: firstDay }, (_, i) => (
+                <span key={`b-${i}`} />
               ))}
-              {days.map(day => {
-                const isSelected = value === `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-                const isToday = new Date().toDateString() === new Date(currentYear, currentMonth, day).toDateString();
-                
+              {Array.from({ length: daysInMonth }, (_, i) => {
+                const day = i + 1;
+                const date = new Date(year, month, day, 12);
+                const iso = toLocalISODate(date);
+                const selected = iso === value;
+                const today = iso === todayIso;
                 return (
                   <button
                     key={day}
                     type="button"
-                    onClick={() => handleSelectDay(day)}
+                    onClick={() => select(date)}
+                    aria-pressed={selected}
+                    aria-label={date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                     className={cn(
-                      "h-8 w-8 rounded-md text-sm font-medium transition-colors hover:bg-accent flex items-center justify-center",
-                      isSelected 
-                        ? "bg-primary text-primary-foreground hover:bg-primary/90" 
-                        : isToday 
-                          ? "text-primary font-bold bg-primary/10" 
-                          : "text-foreground"
+                      "flex h-8 w-full items-center justify-center rounded-md text-[13px] tabular-nums transition-colors duration-150",
+                      "outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selected
+                        ? "bg-primary font-semibold text-primary-foreground"
+                        : today
+                          ? "bg-primary/10 font-semibold text-primary hover:bg-primary/15"
+                          : "text-foreground hover:bg-accent"
                     )}
                   >
                     {day}
@@ -227,9 +193,9 @@ export function DatePicker({ value, onChange, className }: DatePickerProps) {
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

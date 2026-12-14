@@ -1,8 +1,8 @@
 "use client";
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 import type { Project } from "@/types";
+import { PillSkeletons, PillsEmpty, SelectablePill } from "./selectable-pill";
 
 interface ProjectSelectorProps {
   value: number | null;
@@ -11,55 +11,22 @@ interface ProjectSelectorProps {
   isLoading: boolean;
 }
 
-export function ProjectSelector({
-  value,
-  onChange,
-  projects,
-  isLoading,
-}: ProjectSelectorProps) {
-  if (isLoading) {
-    return (
-      <div className="flex flex-wrap gap-2.5">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-10 w-36 rounded-lg" />
-        ))}
-      </div>
-    );
-  }
+export function ProjectSelector({ value, onChange, projects, isLoading }: ProjectSelectorProps) {
+  const { t } = useTranslation();
+  if (isLoading) return <PillSkeletons count={4} />;
+  if (projects.length === 0) return <PillsEmpty message={t("session.noProjectsYet")} />;
 
   return (
-    <div className="flex flex-wrap gap-2.5">
-      {projects.map((proj) => {
-        const isSelected = value === proj.id;
-        return (
-          <button
-            key={proj.id}
-            type="button"
-            onClick={() => onChange(isSelected ? null : proj.id)}
-            className="outline-none active:scale-95 transition-transform duration-100"
-          >
-            <span
-              className={cn(
-                "inline-flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium cursor-pointer border rounded-lg transition-all duration-200",
-                isSelected
-                  ? ""
-                  : "border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
-              )}
-              style={isSelected ? {
-                borderColor: proj.color,
-                backgroundColor: `${proj.color}15`,
-                color: proj.color,
-              } : undefined}
-            >
-              <span
-                className="h-3 w-3 rounded-full shrink-0"
-                style={{ backgroundColor: proj.color }}
-              />
-              <span className="truncate">{proj.name}</span>
-            </span>
-          </button>
-        );
-      })}
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("session.project")}>
+      {projects.map((proj) => (
+        <SelectablePill
+          key={proj.id}
+          label={proj.name}
+          color={proj.color}
+          selected={value === proj.id}
+          onClick={() => onChange(value === proj.id ? null : proj.id)}
+        />
+      ))}
     </div>
   );
 }

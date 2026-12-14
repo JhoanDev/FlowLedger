@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Clock, Mouse } from "lucide-react";
+import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/providers/settings-provider";
 
@@ -131,15 +131,30 @@ export function TimePicker({ value, onChange, className }: TimePickerProps) {
     }
   };
 
-  const handleHourWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    adjustHour(e.deltaY < 0 ? 1 : -1);
-  };
-
-  const handleMinuteWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    adjustMinute(e.deltaY < 0 ? 1 : -1);
-  };
+  // React registers wheel listeners as passive, so preventDefault() there is
+  // ignored and the page scrolls. Attach a native non-passive listener instead.
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const wheelRef = React.useRef({ adjustHour, adjustMinute });
+  React.useLayoutEffect(() => {
+    wheelRef.current = { adjustHour, adjustMinute };
+  });
+  React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => {
+      const target = e.target as Node;
+      const dir = e.deltaY < 0 ? 1 : -1;
+      if (hourRef.current?.contains(target)) {
+        e.preventDefault();
+        wheelRef.current.adjustHour(dir);
+      } else if (minuteRef.current?.contains(target)) {
+        e.preventDefault();
+        wheelRef.current.adjustMinute(dir);
+      }
+    };
+    el.addEventListener("wheel", handler, { passive: false });
+    return () => el.removeEventListener("wheel", handler);
+  }, []);
 
   const handleHourBlur = () => {
     let parsedH = parseInt(localHour, 10);
@@ -174,13 +189,16 @@ export function TimePicker({ value, onChange, className }: TimePickerProps) {
   };
 
   return (
-    <div 
+    <div
+      ref={containerRef}
       className={cn(
-        "group flex items-center gap-1.5 h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm transition-all duration-200 focus-within:ring-2 focus-within:ring-ring/50 focus-within:border-ring", 
+        "flex h-10 w-full items-center gap-1 rounded-md border border-input bg-background/40 px-3 text-sm",
+        "transition-[border-color,box-shadow] duration-150 hover:border-muted-foreground/40",
+        "focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
         className
       )}
     >
-      <Clock className="w-4 h-4 text-muted-foreground shrink-0 mr-0.5" />
+      <Clock className="mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
       
       <input
         ref={hourRef}
@@ -190,11 +208,10 @@ export function TimePicker({ value, onChange, className }: TimePickerProps) {
         onChange={handleHourChange}
         onBlur={handleHourBlur}
         onKeyDown={handleHourKeyDown}
-        onWheel={handleHourWheel}
-        className="flex-1 h-full min-w-0 text-center bg-transparent border-none outline-none font-mono text-foreground placeholder:text-muted-foreground/50 p-0 shadow-none focus-visible:ring-0 selection:bg-primary/20 hover:text-primary hover:bg-primary/10 transition-colors cursor-ns-resize rounded-md"
+        className="h-7 w-full min-w-0 flex-1 cursor-ns-resize rounded-sm bg-transparent p-0 text-center font-medium tabular-nums text-foreground outline-none transition-colors duration-150 hover:bg-accent/60 focus:bg-primary/10 selection:bg-primary/20"
         maxLength={2}
       />
-      <span className="text-muted-foreground font-bold shrink-0">:</span>
+      <span className="shrink-0 font-medium text-muted-foreground">:</span>
       <input
         ref={minuteRef}
         type="text"
@@ -203,8 +220,7 @@ export function TimePicker({ value, onChange, className }: TimePickerProps) {
         onChange={handleMinuteChange}
         onBlur={handleMinuteBlur}
         onKeyDown={handleMinuteKeyDown}
-        onWheel={handleMinuteWheel}
-        className="flex-1 h-full min-w-0 text-center bg-transparent border-none outline-none font-mono text-foreground placeholder:text-muted-foreground/50 p-0 shadow-none focus-visible:ring-0 selection:bg-primary/20 hover:text-primary hover:bg-primary/10 transition-colors cursor-ns-resize rounded-md"
+        className="h-7 w-full min-w-0 flex-1 cursor-ns-resize rounded-sm bg-transparent p-0 text-center font-medium tabular-nums text-foreground outline-none transition-colors duration-150 hover:bg-accent/60 focus:bg-primary/10 selection:bg-primary/20"
         maxLength={2}
       />
       
@@ -212,17 +228,12 @@ export function TimePicker({ value, onChange, className }: TimePickerProps) {
         <button
           type="button"
           onClick={toggleAmPm}
-          className="ml-auto text-[10px] font-bold uppercase tracking-wider bg-accent text-muted-foreground hover:bg-primary/20 hover:text-primary px-2 py-1 rounded transition-colors shrink-0"
+          className="ml-1 shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors duration-150 hover:bg-primary/15 hover:text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {isPM ? "PM" : "AM"}
         </button>
       )}
 
-      {/* Intuitive Mouse Hint */}
-      <div className="flex items-center gap-1 text-muted-foreground/30 group-hover:text-muted-foreground/70 transition-colors shrink-0 pointer-events-none">
-        <Mouse className="w-3.5 h-3.5" />
-        <span className="text-[9px] uppercase font-semibold tracking-wider hidden sm:inline-block">Scroll</span>
-      </div>
     </div>
   );
 }

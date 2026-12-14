@@ -1,167 +1,123 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { AlertCircle, CalendarClock, Check, ClipboardList, Hourglass, Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SessionTypeToggle } from "./session-type-toggle";
 import { TagSelector } from "./tag-selector";
 import { ProjectSelector } from "./project-selector";
+import { StarRatingInput } from "./session-review-form";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimePicker } from "@/components/ui/time-picker";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, Star, Clock as ClockIcon, Calendar as CalendarIcon, Mouse } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FormError } from "@/components/ui/field";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
+import { duration, ease } from "@/lib/motion";
+import { formatDuration, toLocalISODate } from "@/lib/format";
 import { useAsync } from "@/hooks/use-async";
+import { useToast } from "@/providers/toast-provider";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import { saveManualSession } from "@/services/sessions";
 import type { SessionType } from "@/types";
-import { useTranslation } from "react-i18next";
-import { useToast } from "@/providers/toast-provider";
 
 interface ManualSessionFormProps {
   onSaved?: () => void;
 }
 
+type InputMode = "duration" | "exact";
+
+const collapse = {
+  initial: { height: 0, opacity: 0 },
+  animate: { height: "auto", opacity: 1 },
+  exit: { height: 0, opacity: 0 },
+  transition: { duration: duration.base, ease: ease.out },
+};
+
+const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
 export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
+  const { t } = useTranslation();
+  const toast = useToast();
+
   const [sessionType, setSessionType] = React.useState<SessionType>("WORK");
   const [projectId, setProjectId] = React.useState<number | null>(null);
   const [tagIds, setTagIds] = React.useState<number[]>([]);
-  
-  const [inputMode, setInputMode] = React.useState<"duration" | "exact">("duration");
+
+  const [inputMode, setInputMode] = React.useState<InputMode>("duration");
   const [durationMin, setDurationMin] = React.useState("60");
-  
-  const [date, setDate] = React.useState(() => {
-    const d = new Date();
-    return new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split("T")[0];
-  });
+  const [date, setDate] = React.useState(() => toLocalISODate(new Date()));
   const [startTime, setStartTime] = React.useState(() => {
     const d = new Date();
     d.setHours(Math.max(0, d.getHours() - 1));
     return d.toTimeString().slice(0, 5);
   });
   const [endTime, setEndTime] = React.useState(() => new Date().toTimeString().slice(0, 5));
-  
+
   const [rating, setRating] = React.useState(0);
-  const [hoverRating, setHoverRating] = React.useState(0);
   const [notes, setNotes] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
   const [validationError, setValidationError] = React.useState<string | null>(null);
-  const { t } = useTranslation();
-  const toast = useToast();
+  const notesId = React.useId();
+  const durationId = React.useId();
 
   const projects = useAsync(getProjects);
   const tags = useAsync(getTags);
 
-  const isCrossDay = React.useMemo(() => {
-    if (inputMode === "duration") return false;
-    const [sh, sm] = startTime.split(":").map(Number);
-    const [eh, em] = endTime.split(":").map(Number);
-    return (eh * 60 + em) < (sh * 60 + sm);
-  }, [startTime, endTime, inputMode]);
+  const isCrossDay = inputMode === "exact" && toMinutes(endTime) < toMinutes(startTime);
 
   const durationSeconds = React.useMemo(() => {
     if (inputMode === "duration") {
       const min = parseInt(durationMin, 10);
       return !isNaN(min) && min > 0 ? min * 60 : 0;
     }
-    
-    const [sh, sm] = startTime.split(":").map(Number);
-    let [eh, em] = endTime.split(":").map(Number);
-    
-    if (isCrossDay) {
-      eh += 24;
-    }
-    
-    const startMin = sh * 60 + sm;
-    const endMin = eh * 60 + em;
-    const diff = endMin - startMin;
+    const diff = toMinutes(endTime) + (isCrossDay ? 24 * 60 : 0) - toMinutes(startTime);
     return diff > 0 ? diff * 60 : 0;
   }, [inputMode, durationMin, startTime, endTime, isCrossDay]);
 
-  const formatDuration = (secs: number) => {
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
-    if (h > 0) return `${h}h ${m}m`;
-    return `${m}m`;
-  };
-
-  const adjustDuration = (delta: number) => {
+  const adjustDuration = (delta: number) =>
     setDurationMin((prev) => {
-      let current = parseInt(prev, 10);
-      if (isNaN(current)) current = 0;
-      return Math.max(1, current + delta).toString();
+      const current = parseInt(prev, 10);
+      return Math.max(1, (isNaN(current) ? 0 : current) + delta).toString();
     });
-  };
 
-  const durationWheelRef = React.useRef<HTMLDivElement>(null);
-  const adjustDurationRef = React.useRef(adjustDuration);
-  React.useEffect(() => { adjustDurationRef.current = adjustDuration; });
+  // Mouse wheel over the duration field nudges it by 5 minutes.
+  const wheelRef = React.useRef<HTMLDivElement>(null);
+  const adjustRef = React.useRef(adjustDuration);
+  React.useLayoutEffect(() => {
+    adjustRef.current = adjustDuration;
+  });
   React.useEffect(() => {
-    const el = durationWheelRef.current;
+    const el = wheelRef.current;
     if (!el) return;
     const handler = (e: WheelEvent) => {
       e.preventDefault();
-      adjustDurationRef.current(e.deltaY < 0 ? 5 : -5);
+      adjustRef.current(e.deltaY < 0 ? 5 : -5);
     };
     el.addEventListener("wheel", handler, { passive: false });
     return () => el.removeEventListener("wheel", handler);
-  }, []);
-
-  const handleDurationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value.replace(/\D/g, "");
-    setDurationMin(val);
-  };
-
-  const handleDurationBlur = () => {
-    let current = parseInt(durationMin, 10);
-    if (isNaN(current) || current < 1) current = 1;
-    setDurationMin(current.toString());
-  };
+  }, [inputMode]);
 
   const canSave = durationSeconds > 0 && rating > 0;
 
   const handleSave = async () => {
     if (!canSave) return;
-    if (sessionType === "WORK" && projectId === null) {
-      setValidationError(t("session.errorProjectRequired"));
-      return;
-    }
-    if (sessionType === "STUDY" && tagIds.length === 0) {
-      setValidationError(t("session.errorTagRequired"));
-      return;
-    }
+    if (sessionType === "WORK" && projectId === null) return setValidationError(t("session.errorProjectRequired"));
+    if (sessionType === "STUDY" && tagIds.length === 0) return setValidationError(t("session.errorTagRequired"));
     setValidationError(null);
     setIsSaving(true);
     try {
-      let finalStartedAt: string;
-      let finalFinishedAt: string;
-
-      if (inputMode === "duration") {
-        finalStartedAt = `${date}T${startTime}:00Z`;
-        const [sh, sm] = startTime.split(":").map(Number);
-        
-        let finishedDate = new Date(date + "T12:00:00");
-        const totalEndMin = (sh * 60 + sm) + (durationSeconds / 60);
-        
-        // Handle cross-day if duration goes beyond midnight
-        finishedDate.setDate(finishedDate.getDate() + Math.floor(totalEndMin / (24 * 60)));
-        const finalEh = Math.floor(totalEndMin / 60) % 24;
-        const finalEm = totalEndMin % 60;
-        
-        const finishDateStr = finishedDate.toISOString().split("T")[0];
-        finalFinishedAt = `${finishDateStr}T${String(finalEh).padStart(2, "0")}:${String(finalEm).padStart(2, "0")}:00Z`;
-      } else {
-        finalStartedAt = `${date}T${startTime}:00Z`;
-        const [eh, em] = endTime.split(":").map(Number);
-        
-        let finishedDate = new Date(date + "T12:00:00");
-        if (isCrossDay) {
-          finishedDate.setDate(finishedDate.getDate() + 1);
-        }
-        const finishDateStr = finishedDate.toISOString().split("T")[0];
-        finalFinishedAt = `${finishDateStr}T${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}:00Z`;
-      }
+      // The inputs are wall-clock times in the user's timezone: build a local
+      // Date and serialise to UTC (same as timer sessions). The end is derived
+      // from the duration, which also covers sessions crossing midnight.
+      const started = new Date(`${date}T${startTime}:00`);
+      const finished = new Date(started.getTime() + durationSeconds * 1000);
 
       await saveManualSession(
         {
@@ -171,8 +127,8 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
           status: "COMPLETED",
           plannedDurationSeconds: null,
           durationSeconds,
-          startedAt: finalStartedAt,
-          finishedAt: finalFinishedAt,
+          startedAt: started.toISOString(),
+          finishedAt: finished.toISOString(),
           rating,
           notes,
         },
@@ -188,255 +144,145 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
     }
   };
 
+  const stepBtn =
+    "flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-150 hover:text-foreground";
+
   return (
-    <Card
-      className={cn(
-        "flex flex-col h-auto lg:h-full transition-colors duration-500",
-        sessionType === "STUDY" ? "theme-study" : "theme-work"
-      )}
-    >
+    <Card className={cn("flex h-auto flex-col transition-colors duration-500 lg:h-full", sessionType === "STUDY" ? "theme-study" : "theme-work")}>
       <CardHeader>
         <CardTitle>
-          <Check className="text-primary" />
+          <ClipboardList className="text-primary" />
           {t("session.logPastSession")}
         </CardTitle>
-        <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">
-          {t("session.recordPast")}
-        </p>
+        <CardDescription>{t("session.recordPast")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col gap-4 min-h-0 md:overflow-y-auto">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 md:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={(v) => { setSessionType(v); setValidationError(null); }} />
 
-        {/* Input Mode Tabs */}
-        <div className="flex bg-accent/50 p-1 rounded-lg w-fit shrink-0">
-          <button
-            type="button"
-            onClick={() => setInputMode("duration")}
-            className={cn(
-              "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              inputMode === "duration" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <ClockIcon className="w-3.5 h-3.5" />
-            {t("logbook.duration")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setInputMode("exact")}
-            className={cn(
-              "px-3 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-              inputMode === "exact" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <CalendarIcon className="w-3.5 h-3.5" />
-            {t("common.exact") || "Exato"}
-          </button>
-        </div>
+        <div className="space-y-3">
+          <SegmentedControl<InputMode>
+            size="sm"
+            value={inputMode}
+            onChange={setInputMode}
+            aria-label={t("logbook.duration")}
+            options={[
+              { value: "duration", label: t("logbook.duration"), icon: Hourglass },
+              { value: "exact", label: t("common.exact"), icon: CalendarClock },
+            ]}
+          />
 
-        {/* Date & Time */}
-        <div className="flex flex-wrap sm:flex-nowrap items-end gap-3 w-full shrink-0">
-          <div className="space-y-2 w-[135px] shrink-0">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider block truncate">
-              {t("common.date")}
-            </label>
-            <DatePicker 
-              value={date} 
-              onChange={setDate} 
-              className="cursor-pointer"
-            />
-          </div>
-          
-          <div className="space-y-2 flex-1 min-w-[110px]">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider block truncate">
-              {t("session.startedAt")}
-            </label>
-            <TimePicker 
-              value={startTime} 
-              onChange={setStartTime} 
-              className="cursor-pointer"
-            />
-          </div>
-
-          <AnimatePresence mode="wait">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <Field label={t("common.date")} className="col-span-2 sm:col-span-1">
+              <DatePicker value={date} onChange={setDate} />
+            </Field>
+            <Field label={t("session.startedAt")}>
+              <TimePicker value={startTime} onChange={setStartTime} />
+            </Field>
             {inputMode === "duration" ? (
-              <motion.div 
-                key="duration"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-2 flex-1 min-w-[110px]"
-              >
-                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider block truncate">
-                  {t("logbook.duration")} <span className="text-[10px] lowercase">(min)</span>
-                </label>
+              <Field label={`${t("logbook.duration")} (${t("session.minutesShort")})`} htmlFor={durationId}>
                 <div
-                  ref={durationWheelRef}
-                  className="group flex items-center gap-1.5 h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm transition-all duration-200 focus-within:ring-2 focus-within:ring-ring/50 focus-within:border-ring"
+                  ref={wheelRef}
+                  className="flex h-10 items-center rounded-md border border-input bg-background/40 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 hover:border-muted-foreground/40"
                 >
-                  <ClockIcon className="w-4 h-4 text-muted-foreground shrink-0 mr-0.5" />
+                  <button type="button" tabIndex={-1} aria-label={t("session.decrease")} className={stepBtn} onClick={() => adjustDuration(-5)}>
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
                   <input
-                    type="text"
+                    id={durationId}
                     inputMode="numeric"
                     value={durationMin}
-                    onChange={handleDurationChange}
-                    onBlur={handleDurationBlur}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowUp") {
-                        e.preventDefault();
-                        adjustDuration(5);
-                      } else if (e.key === "ArrowDown") {
-                        e.preventDefault();
-                        adjustDuration(-5);
-                      }
+                    onChange={(e) => setDurationMin(e.target.value.replace(/\D/g, ""))}
+                    onBlur={() => {
+                      const n = parseInt(durationMin, 10);
+                      setDurationMin(String(isNaN(n) || n < 1 ? 1 : n));
                     }}
-                    className="flex-1 h-full min-w-0 text-center bg-transparent border-none outline-none font-mono text-foreground placeholder:text-muted-foreground/50 p-0 shadow-none focus-visible:ring-0 selection:bg-primary/20 hover:text-primary hover:bg-primary/10 transition-colors cursor-ns-resize rounded-md [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowUp") { e.preventDefault(); adjustDuration(5); }
+                      if (e.key === "ArrowDown") { e.preventDefault(); adjustDuration(-5); }
+                    }}
+                    className="h-full w-full min-w-0 bg-transparent text-center text-sm font-medium tabular-nums text-foreground outline-none"
                   />
-                  {/* Intuitive Mouse Hint */}
-                  <div className="flex items-center gap-1 text-muted-foreground/30 group-hover:text-muted-foreground/70 transition-colors shrink-0 pointer-events-none">
-                    <Mouse className="w-3.5 h-3.5" />
-                    <span className="text-[9px] uppercase font-semibold tracking-wider hidden sm:inline-block">Scroll</span>
-                  </div>
+                  <button type="button" tabIndex={-1} aria-label={t("session.increase")} className={stepBtn} onClick={() => adjustDuration(5)}>
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-              </motion.div>
+              </Field>
             ) : (
-              <motion.div 
-                key="exact"
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-2 flex-1 min-w-[110px]"
+              <Field
+                label={t("session.finishedAt")}
+                action={
+                  isCrossDay && (
+                    <span className="rounded-sm bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">+1 {t("common.day")}</span>
+                  )
+                }
               >
-                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 truncate block">
-                  {t("session.finishedAt")}
-                  {isCrossDay && (
-                    <span className="text-[9px] font-bold bg-primary/20 text-primary px-1.5 py-0.5 rounded-sm uppercase tracking-wider animate-in fade-in zoom-in-95 shrink-0">
-                      +1 {t("common.day") || "Dia"}
-                    </span>
-                  )}
-                </label>
-                <TimePicker 
-                  value={endTime} 
-                  onChange={setEndTime} 
-                  className="cursor-pointer"
-                />
-              </motion.div>
+                <TimePicker value={endTime} onChange={setEndTime} />
+              </Field>
             )}
-          </AnimatePresence>
+          </div>
 
-          <AnimatePresence>
-            {durationSeconds > 0 && (
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.9, width: 0 }}
-                animate={{ opacity: 1, scale: 1, width: 105 }}
-                exit={{ opacity: 0, scale: 0.9, width: 0 }}
-                transition={{ duration: 0.2 }}
-                className="h-10 flex items-center shrink-0 overflow-hidden"
-              >
-                <div className="flex items-center w-full text-sm ml-1 pr-1">
-                  <span className="flex-1 text-center font-semibold text-primary tabular-nums bg-primary/10 px-2 py-1 rounded-md whitespace-nowrap">
-                    = {formatDuration(durationSeconds)}
-                  </span>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <p className="text-[13px] text-muted-foreground">
+            {t("session.totalTime")}:{" "}
+            <span className={cn("font-semibold tabular-nums", durationSeconds > 0 ? "text-primary" : "text-destructive")}>
+              {durationSeconds > 0 ? formatDuration(durationSeconds) : "—"}
+            </span>
+          </p>
         </div>
 
-        {/* Project (WORK only) */}
-        {sessionType === "WORK" && (
-          <div className="space-y-2.5 shrink-0">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              {t("session.project")}
-            </label>
-            <ProjectSelector
-              value={projectId}
-              onChange={(v) => { setProjectId(v); setValidationError(null); }}
-              projects={projects.data ?? []}
-              isLoading={projects.isLoading}
-            />
-          </div>
-        )}
+        <AnimatePresence initial={false}>
+          {sessionType === "WORK" && (
+            <motion.div key="project" {...collapse} className="shrink-0 overflow-hidden">
+              <Field label={t("session.project")}>
+                <ProjectSelector
+                  value={projectId}
+                  onChange={(v) => { setProjectId(v); setValidationError(null); }}
+                  projects={projects.data ?? []}
+                  isLoading={projects.isLoading}
+                />
+              </Field>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Tags */}
-        <div className="space-y-2.5 shrink-0">
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            {t("session.tags")}
-          </label>
+        <Field label={t("session.tags")}>
           <TagSelector
             selectedIds={tagIds}
             onChange={(v) => { setTagIds(v); setValidationError(null); }}
             tags={tags.data ?? []}
             isLoading={tags.isLoading}
           />
-        </div>
+        </Field>
 
-        {/* Rating */}
-        <div className="space-y-2 shrink-0">
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            {t("logbook.rating")}
-          </label>
-          <div className="flex items-center gap-1.5">
-            {[1, 2, 3, 4, 5].map((num) => (
-              <button
-                key={num}
-                type="button"
-                onClick={() => setRating(num)}
-                onMouseEnter={() => setHoverRating(num)}
-                onMouseLeave={() => setHoverRating(0)}
-                className="transition-all duration-200 outline-none hover:scale-110 active:scale-95 cursor-pointer p-0.5"
-              >
-                <Star
-                  className={cn(
-                    "w-7 h-7 transition-all duration-200",
-                    (hoverRating || rating) >= num
-                      ? "fill-primary text-primary"
-                      : "text-muted fill-transparent hover:text-muted-foreground"
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-        </div>
+        <Field label={t("logbook.rating")}>
+          <StarRatingInput value={rating} onChange={setRating} />
+        </Field>
 
-        {/* Notes */}
-        <div className="flex-1 flex flex-col min-h-[80px]">
-          <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-            {t("session.notes")}
-          </label>
+        <Field label={t("session.notes")} htmlFor={notesId} className="flex min-h-[96px] flex-1 flex-col">
           <textarea
+            id={notesId}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder={`${t("session.notes")}... (${t("common.optional")})`}
-            className="flex-1 min-h-0 bg-transparent p-3 text-sm rounded-lg border border-input focus:ring-2 focus:ring-ring/50 focus:border-ring outline-none placeholder:text-muted-foreground resize-none transition-all duration-200"
+            placeholder={`${t("session.notes")}… (${t("common.optional")})`}
+            className="min-h-[72px] w-full flex-1 resize-none rounded-md border border-input bg-background/40 px-3 py-2.5 text-sm leading-relaxed text-foreground outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-muted-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
           />
-        </div>
+        </Field>
 
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {validationError && (
-            <motion.p
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2 }}
-              className="text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2 shrink-0"
-            >
-              {validationError}
-            </motion.p>
+            <motion.div key="error" {...collapse} className="shrink-0 overflow-hidden">
+              <FormError>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                {validationError}
+              </FormError>
+            </motion.div>
           )}
         </AnimatePresence>
 
-        <div className="pt-4 border-t border-border shrink-0">
-          <Button
-            className="w-full gap-2.5 text-sm cursor-pointer"
-            size="lg"
-            onClick={handleSave}
-            disabled={!canSave || isSaving}
-          >
-            <Check className="h-4 w-4" />
-            {isSaving ? t("common.saving") : t("session.logPastSession")}
+        <div className="border-t border-border pt-4">
+          <Button className="w-full" size="lg" onClick={handleSave} disabled={!canSave} loading={isSaving}>
+            {!isSaving && <Check className="h-4 w-4" />}
+            {t("session.logPastSession")}
           </Button>
         </div>
       </CardContent>

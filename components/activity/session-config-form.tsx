@@ -2,24 +2,34 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { AlertCircle, Hourglass, Minus, Play, Plus, Timer } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SessionTypeToggle } from "./session-type-toggle";
 import { TagSelector } from "./tag-selector";
 import { ProjectSelector } from "./project-selector";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Play, Timer, Hourglass, Mouse } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FormError } from "@/components/ui/field";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
+import { duration, ease } from "@/lib/motion";
 import { useAsync } from "@/hooks/use-async";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import type { SessionType, TimerMode, SessionStartConfig } from "@/types";
-import { useTranslation } from "react-i18next";
 
 interface SessionConfigFormProps {
   onStart?: (config: SessionStartConfig) => void;
 }
 
-interface PomodoroFieldProps {
+const collapse = {
+  initial: { height: 0, opacity: 0 },
+  animate: { height: "auto", opacity: 1 },
+  exit: { height: 0, opacity: 0 },
+  transition: { duration: duration.base, ease: ease.out },
+};
+
+interface StepperProps {
   label: string;
   value: number;
   unit: string;
@@ -29,58 +39,70 @@ interface PomodoroFieldProps {
   onChange: (v: number) => void;
 }
 
-function PomodoroField({ label, value, unit, step, min, max, onChange }: PomodoroFieldProps) {
-  const containerRef = React.useRef<HTMLDivElement>(null);
-  const stateRef = React.useRef({ value, step, min, max, onChange });
-  React.useEffect(() => { stateRef.current = { value, step, min, max, onChange }; });
+/** Numeric stepper: type, use −/+, arrow keys or the mouse wheel. */
+function Stepper({ label, value, unit, step, min, max, onChange }: StepperProps) {
+  const { t } = useTranslation();
+  const id = React.useId();
+  const wheelRef = React.useRef<HTMLDivElement>(null);
+  const latest = React.useRef({ value, step, min, max, onChange });
+  React.useLayoutEffect(() => {
+    latest.current = { value, step, min, max, onChange };
+  });
 
   React.useEffect(() => {
-    const el = containerRef.current;
+    const el = wheelRef.current;
     if (!el) return;
     const handler = (e: WheelEvent) => {
       e.preventDefault();
-      const { value, step, min, max, onChange } = stateRef.current;
-      onChange(Math.min(max, Math.max(min, value + (e.deltaY < 0 ? step : -step))));
+      const s = latest.current;
+      s.onChange(Math.min(s.max, Math.max(s.min, s.value + (e.deltaY < 0 ? s.step : -s.step))));
     };
     el.addEventListener("wheel", handler, { passive: false });
     return () => el.removeEventListener("wheel", handler);
   }, []);
 
-  const adjust = (delta: number) =>
-    onChange(Math.min(max, Math.max(min, value + delta)));
+  const clamp = (n: number) => Math.min(max, Math.max(min, n));
+  const iconBtn =
+    "flex h-full w-7 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-150 hover:text-foreground disabled:opacity-30 outline-none focus-visible:text-foreground";
 
   return (
-    <div className="space-y-1.5 flex-1 min-w-[72px]">
-      <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
-        {label}
-      </label>
+    <Field label={label} htmlFor={id} className="min-w-0">
       <div
-        ref={containerRef}
-        className="group flex items-center gap-1 h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm transition-all duration-200 focus-within:ring-2 focus-within:ring-ring/50 focus-within:border-ring"
+        ref={wheelRef}
+        className="flex h-9 items-center rounded-md border border-input bg-background/40 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 hover:border-muted-foreground/40"
       >
+        <button type="button" tabIndex={-1} aria-label={t("session.decrease")} className={iconBtn} disabled={value <= min} onClick={() => onChange(clamp(value - step))}>
+          <Minus className="h-3 w-3" />
+        </button>
         <input
-          type="text"
+          id={id}
+          role="spinbutton"
           inputMode="numeric"
+          aria-valuenow={value}
+          aria-valuemin={min}
+          aria-valuemax={max}
           value={value}
           onChange={(e) => {
             const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
-            if (!isNaN(n)) onChange(Math.min(max, Math.max(min, n)));
+            if (!isNaN(n)) onChange(clamp(n));
           }}
-          onBlur={() => onChange(Math.min(max, Math.max(min, value)))}
           onKeyDown={(e) => {
-            if (e.key === "ArrowUp") { e.preventDefault(); adjust(step); }
-            if (e.key === "ArrowDown") { e.preventDefault(); adjust(-step); }
+            if (e.key === "ArrowUp") { e.preventDefault(); onChange(clamp(value + step)); }
+            if (e.key === "ArrowDown") { e.preventDefault(); onChange(clamp(value - step)); }
           }}
-          className="flex-1 h-full min-w-0 text-center bg-transparent border-none outline-none font-mono text-foreground text-xs cursor-ns-resize hover:text-primary transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-full w-full min-w-0 bg-transparent text-center text-sm font-medium tabular-nums text-foreground outline-none"
         />
-        <span className="text-[10px] text-muted-foreground shrink-0">{unit}</span>
-        <Mouse className="w-3 h-3 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors shrink-0 hidden sm:block" />
+        <span className="shrink-0 text-[11px] text-muted-foreground">{unit}</span>
+        <button type="button" tabIndex={-1} aria-label={t("session.increase")} className={iconBtn} disabled={value >= max} onClick={() => onChange(clamp(value + step))}>
+          <Plus className="h-3 w-3" />
+        </button>
       </div>
-    </div>
+    </Field>
   );
 }
 
 export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
+  const { t } = useTranslation();
   const [sessionType, setSessionType] = React.useState<SessionType>("WORK");
   const [timerMode, setTimerMode] = React.useState<TimerMode>("PROGRESSIVE");
 
@@ -93,7 +115,6 @@ export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
   const [projectId, setProjectId] = React.useState<number | null>(null);
   const [tagIds, setTagIds] = React.useState<number[]>([]);
   const [validationError, setValidationError] = React.useState<string | null>(null);
-  const { t } = useTranslation();
 
   const projects = useAsync(getProjects);
   const tags = useAsync(getTags);
@@ -115,22 +136,10 @@ export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
   };
 
   const handleStart = () => {
-    if (sessionType === "WORK" && projectId === null) {
-      setValidationError(t("session.errorProjectRequired"));
-      return;
-    }
-    if (sessionType === "STUDY" && tagIds.length === 0) {
-      setValidationError(t("session.errorTagRequired"));
-      return;
-    }
-    if (timerMode === "POMODORO" && focusMin <= shortMin) {
-      setValidationError(t("session.errorFocusTooShort"));
-      return;
-    }
-    if (timerMode === "POMODORO" && longMin <= shortMin) {
-      setValidationError(t("session.errorLongBreakTooShort"));
-      return;
-    }
+    if (sessionType === "WORK" && projectId === null) return setValidationError(t("session.errorProjectRequired"));
+    if (sessionType === "STUDY" && tagIds.length === 0) return setValidationError(t("session.errorTagRequired"));
+    if (timerMode === "POMODORO" && focusMin <= shortMin) return setValidationError(t("session.errorFocusTooShort"));
+    if (timerMode === "POMODORO" && longMin <= shortMin) return setValidationError(t("session.errorLongBreakTooShort"));
     setValidationError(null);
     onStart?.({
       type: sessionType,
@@ -146,183 +155,96 @@ export function SessionConfigForm({ onStart }: SessionConfigFormProps) {
     });
   };
 
+  const min = t("session.minutesShort");
+
   return (
     <Card
       className={cn(
-        "flex flex-col h-auto lg:h-full transition-colors duration-500",
+        "flex h-auto flex-col transition-colors duration-500 lg:h-full",
         sessionType === "STUDY" ? "theme-study" : "theme-work"
       )}
     >
       <CardHeader>
         <CardTitle>
           <Timer className="text-primary" />
-          {t("session.title")}
+          {t("session.configureTitle")}
         </CardTitle>
-        <p className="text-[10px] xl:text-xs text-muted-foreground mt-1 xl:mt-1.5 ml-5 max-w-[90%]">
-          {t("session.configureTimer")}
-        </p>
+        <CardDescription>{t("session.configureTimer")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col gap-4 min-h-0 md:overflow-y-auto">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 md:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={handleTypeChange} />
 
-        {/* Timer Mode toggle */}
-        <div className="space-y-2 xl:space-y-3 shrink-0">
-          <label className="text-[10px] xl:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            {t("session.timerMode")}
-          </label>
-          <div className="relative flex w-full items-center p-0.5 xl:p-1 rounded-[10px] border border-border bg-muted">
-            {(["PROGRESSIVE", "POMODORO"] as const).map((mode) => {
-              const isActive = timerMode === mode;
-              const isProgressive = mode === "PROGRESSIVE";
-              const Icon = isProgressive ? Timer : Hourglass;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setTimerMode(mode)}
-                  className={cn(
-                    "relative z-10 flex-1 flex items-center justify-center py-2 xl:py-2.5 text-[10px] xl:text-xs font-bold tracking-wide rounded-lg transition-colors duration-200 uppercase",
-                    isActive
-                      ? "text-primary-foreground cursor-default"
-                      : "text-muted-foreground hover:text-foreground cursor-pointer"
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 mr-1.5 xl:mr-2" />
-                  {isProgressive ? t("session.progressive") : t("session.pomodoro")}
-                  {isActive && (
-                    <motion.span
-                      layoutId="timer-mode-bg"
-                      className="absolute inset-0 rounded-lg bg-primary shadow-md -z-10"
-                      transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        <Field label={t("session.timerMode")}>
+          <SegmentedControl<TimerMode>
+            fullWidth
+            value={timerMode}
+            onChange={setTimerMode}
+            aria-label={t("session.timerMode")}
+            options={[
+              { value: "PROGRESSIVE", label: t("session.progressive"), icon: Timer },
+              { value: "POMODORO", label: t("session.pomodoro"), icon: Hourglass },
+            ]}
+          />
+        </Field>
 
-          {/* Pomodoro config — 4 inline steppers */}
-          <AnimatePresence>
-            {timerMode === "POMODORO" && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="overflow-hidden"
-              >
-                <div className="flex flex-wrap items-end gap-2.5 pt-2 xl:pt-3">
-                  <PomodoroField
-                    label={t("session.pomodoroFocus")}
-                    value={focusMin}
-                    unit="min"
-                    step={5}
-                    min={shortMin + 1}
-                    max={120}
-                    onChange={handleFocusMinChange}
-                  />
-                  <PomodoroField
-                    label={t("session.pomodoroShortBreak")}
-                    value={shortMin}
-                    unit="min"
-                    step={1}
-                    min={1}
-                    max={30}
-                    onChange={handleShortMinChange}
-                  />
-                  <PomodoroField
-                    label={t("session.pomodoroLongBreak")}
-                    value={longMin}
-                    unit="min"
-                    step={5}
-                    min={shortMin + 1}
-                    max={60}
-                    onChange={setLongMin}
-                  />
-                  <PomodoroField
-                    label={t("session.pomodoroCycles")}
-                    value={cycles}
-                    unit="×"
-                    step={1}
-                    min={1}
-                    max={8}
-                    onChange={setCycles}
-                  />
-
-                  {/* Summary badge */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.92 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="w-full"
-                  >
-                    <p className="text-[10px] text-muted-foreground bg-muted/60 border border-border rounded-md px-2.5 py-1.5 font-mono">
-                      {t("session.pomodoroCycleSummary", { focus: focusMin, short: shortMin, long: longMin, cycles })}
-                    </p>
-                  </motion.div>
+        <AnimatePresence initial={false}>
+          {timerMode === "POMODORO" && (
+            <motion.div key="pomodoro" {...collapse} className="-mt-2 shrink-0 overflow-hidden">
+              <div className="space-y-2.5 rounded-lg border border-border bg-muted/30 p-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <Stepper label={t("session.pomodoroFocus")} value={focusMin} unit={min} step={5} min={shortMin + 1} max={120} onChange={handleFocusMinChange} />
+                  <Stepper label={t("session.pomodoroShortBreak")} value={shortMin} unit={min} step={1} min={1} max={30} onChange={handleShortMinChange} />
+                  <Stepper label={t("session.pomodoroLongBreak")} value={longMin} unit={min} step={5} min={shortMin + 1} max={60} onChange={setLongMin} />
+                  <Stepper label={t("session.pomodoroCycles")} value={cycles} unit="×" step={1} min={1} max={8} onChange={setCycles} />
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                <p className="text-[11px] leading-4 text-muted-foreground">
+                  {t("session.pomodoroCycleSummary", { focus: focusMin, short: shortMin, long: longMin, cycles })}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Project selector (WORK only) */}
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {sessionType === "WORK" && (
-            <motion.div
-              key="project-selector"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden shrink-0"
-            >
-              <div className="space-y-2 xl:space-y-3">
-                <label className="text-[10px] xl:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("session.project")}
-                </label>
+            <motion.div key="project" {...collapse} className="shrink-0 overflow-hidden">
+              <Field label={t("session.project")}>
                 <ProjectSelector
                   value={projectId}
                   onChange={(v) => { setProjectId(v); setValidationError(null); }}
                   projects={projects.data ?? []}
                   isLoading={projects.isLoading}
                 />
-              </div>
+              </Field>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Tags */}
-        <div className="space-y-2 xl:space-y-3 shrink-0">
-          <label className="text-[10px] xl:text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            {t("session.tags")}
-          </label>
+        <Field label={t("session.tags")}>
           <TagSelector
             selectedIds={tagIds}
             onChange={(v) => { setTagIds(v); setValidationError(null); }}
             tags={tags.data ?? []}
             isLoading={tags.isLoading}
           />
-        </div>
+        </Field>
 
         <div className="flex-1" />
 
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {validationError && (
-            <motion.p
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2 }}
-              className="text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2 shrink-0"
-            >
-              {validationError}
-            </motion.p>
+            <motion.div key="error" {...collapse} className="shrink-0 overflow-hidden">
+              <FormError>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                {validationError}
+              </FormError>
+            </motion.div>
           )}
         </AnimatePresence>
 
-        <div className="pt-4 border-t border-border shrink-0">
-          <Button className="w-full gap-2.5 text-sm" size="lg" onClick={handleStart}>
+        <div className="border-t border-border pt-4">
+          <Button className="w-full" size="lg" onClick={handleStart}>
             <Play className="h-4 w-4 fill-current" />
             {t("session.start")}
           </Button>

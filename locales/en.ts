@@ -39,6 +39,8 @@ const en = {
     exact: "Exact",
     day: "Day",
     today: "Today",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
   },
 
   // ─── Dashboard ───────────────────────────────────────────────
@@ -149,6 +151,21 @@ const en = {
     pomodoroCyclesHint: "rounds → long break",
     pomodoroCycleSummary: "Focus {{focus}}m → short break {{short}}m · every {{cycles}} rounds → long break {{long}}m",
     pomodoroReady: "Ready",
+    statusActive: "In session",
+    statusPaused: "Paused",
+    end: "End",
+    shortcutHint: "Space to pause or resume",
+    breakTime: "Break time",
+    minutesShort: "min",
+    configureTitle: "New session",
+    pomodoroSettings: "Pomodoro cycle",
+    decrease: "Decrease",
+    increase: "Increase",
+    reviewSubtitle: "Rate how it went and note what you did.",
+    sessionComplete: "Session complete",
+    noProjectsYet: "No projects yet.",
+    noTagsYet: "No tags yet.",
+    manageInProjects: "Create in Projects & Tags",
   },
 
   // ─── Projects & Tags ─────────────────────────────────────────
