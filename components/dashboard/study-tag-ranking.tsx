@@ -1,15 +1,13 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { BookOpen } from "lucide-react";
-import type { StudyTagRankingItem } from "@/types";
+import { motion } from "motion/react";
+import { BookOpen, GraduationCap } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ease } from "@/lib/motion";
+import { useFormatters } from "@/hooks/use-formatters";
+import type { StudyTagRankingItem } from "@/types";
 
 interface StudyTagRankingProps {
   data: StudyTagRankingItem[] | null;
@@ -17,11 +15,12 @@ interface StudyTagRankingProps {
 }
 
 export function StudyTagRanking({ data, isLoading }: StudyTagRankingProps) {
-  const maxHours = data && data.length > 0 ? data[0].hours : 0;
   const { t } = useTranslation();
+  const fmt = useFormatters();
+  const maxHours = data?.reduce((m, d) => Math.max(m, d.hours), 0) ?? 0;
 
   return (
-    <Card className="flex flex-col overflow-hidden h-full min-h-0 border-border bg-card">
+    <Card className="flex min-h-[260px] flex-col md:h-full md:min-h-0">
       <CardHeader>
         <CardTitle>
           <BookOpen className="text-study" />
@@ -29,57 +28,47 @@ export function StudyTagRanking({ data, isLoading }: StudyTagRankingProps) {
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="flex-1 min-h-0 md:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 md:overflow-y-auto">
         {isLoading || !data ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="space-y-1.5">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-5 w-full rounded" />
+              <div key={i} className="space-y-2">
+                <div className="flex justify-between">
+                  <div className="shimmer h-3 w-24 rounded" />
+                  <div className="shimmer h-3 w-8 rounded" />
+                </div>
+                <div className="shimmer h-1.5 w-full rounded-full" />
               </div>
             ))}
           </div>
         ) : data.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground italic">
-            {t("common.empty")}
-          </div>
+          <EmptyState icon={GraduationCap} title={t("common.empty")} size="sm" className="h-full" />
         ) : (
-          <div className="space-y-3 xl:space-y-4">
-            {data.map((item) => {
-              const pct = maxHours > 0 ? (item.hours / maxHours) * 100 : 0;
+          <ul className="space-y-3.5">
+            {data.map((item, i) => {
+              const pct = maxHours > 0 ? Math.max((item.hours / maxHours) * 100, 3) : 0;
               return (
-                <div 
-                  key={item.label} 
-                  className="space-y-1 p-2 -mx-2 rounded-md hover:bg-accent/40 cursor-default transition-all"
-                >
-                  <div className="flex items-center justify-between text-[10px] xl:text-xs">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span
-                        className="h-2 w-2 xl:h-2.5 xl:w-2.5 rounded-[2px] shrink-0"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="font-medium text-foreground truncate">
-                        {item.label}
-                      </span>
-                    </div>
-                    <span className="tabular-nums font-medium text-foreground shrink-0 ml-2">
-                      {Number(item.hours.toFixed(1))}h
+                <li key={item.label} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[13px]">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
+                      <span className="truncate font-medium text-foreground">{item.label}</span>
                     </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{fmt.hours(item.hours)}</span>
                   </div>
-                  <div className="h-4 xl:h-5 w-full rounded bg-accent/40 overflow-hidden">
-                    <div
-                      className="h-full rounded transition-all duration-500 ease-out"
-                      style={{
-                        width: `${Math.max(pct, 2)}%`,
-                        backgroundColor: item.color,
-                        opacity: 0.7,
-                      }}
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <motion.div
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: item.color }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.6, delay: i * 0.05, ease: ease.out }}
                     />
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </CardContent>
     </Card>

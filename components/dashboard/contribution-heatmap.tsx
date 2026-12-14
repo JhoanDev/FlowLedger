@@ -1,220 +1,228 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { Activity } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { Activity } from "lucide-react";
-import type { HeatmapDay, ActivityEntry } from "@/types";
-import { RecentActivity } from "./recent-activity";
-import { useSettings } from "@/providers/settings-provider";
-import { useTranslation } from "react-i18next";
+import { duration as motionDuration, ease } from "@/lib/motion";
+import { formatDuration, formatHours, parseLocalDate, toLocalISODate, type AppLocale } from "@/lib/format";
+import { useFormatters } from "@/hooks/use-formatters";
+import { useNow } from "@/hooks/use-now";
+import type { HeatmapDay } from "@/types";
 
-// silence unused CardContent import
-void CardContent;
+const WEEKS = 26;
+
+const intensityClasses: Record<number, string> = {
+  0: "bg-muted/70",
+  1: "bg-primary/25",
+  2: "bg-primary/45",
+  3: "bg-primary/70",
+  4: "bg-primary",
+};
 
 interface ContributionHeatmapProps {
   data: HeatmapDay[] | null;
   isLoading: boolean;
   selectedDate?: string | null;
   onSelectDate?: (date: string) => void;
-  selectedActivities?: ActivityEntry[] | null;
-  isLoadingSelected?: boolean;
-  onSessionDeleted?: () => void;
 }
 
-const LABEL_W = 28;
-
-const intensityClasses: Record<number, string> = {
-  0: "bg-muted",
-  1: "bg-primary/20",
-  2: "bg-primary/40",
-  3: "bg-primary/70",
-  4: "bg-primary",
-};
-
-interface HeatmapGridProps {
-  days: HeatmapDay[];
-  selectedDate?: string | null;
-  onSelectDate?: (date: string) => void;
-  locale: string;
+interface Cell {
+  date: string;
+  day: HeatmapDay | null;
+  isFuture: boolean;
+  isToday: boolean;
 }
 
-function generateEmptyDays(count: number): HeatmapDay[] {
-  const days: HeatmapDay[] = [];
-  const now = new Date();
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
-    days.push({
-      date: d.toISOString().split("T")[0],
-      totalSeconds: 0,
-      sessionCount: 0,
-      intensity: 0,
-    });
-  }
-  return days;
-}
+/** 26 week-columns ending on the current week; rows are Sunday → Saturday. */
+function buildGrid(now: number, data: HeatmapDay[]) {
+  const byDate = new Map(data.map((d) => [d.date, d]));
+  const today = new Date(now);
+  const todayIso = toLocalISODate(today);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() - (WEEKS - 1) * 7, 12);
 
-function HeatmapGrid({ days: rawDays, selectedDate, onSelectDate, locale }: HeatmapGridProps) {
-  // Always use a continuous timeline (182 days = 26 weeks)
-  const baseDays = generateEmptyDays(182);
-  const rawDaysMap = new Map(rawDays.map((d) => [d.date, d]));
-  
-  const cells: (HeatmapDay | null)[] = [];
-  const days = baseDays.map((baseDay) => rawDaysMap.get(baseDay.date) || baseDay);
-
-  const firstDate = new Date(days[0].date + "T00:00:00Z");
-  const startPad = firstDate.getUTCDay();
-  for (let i = 0; i < startPad; i++) cells.push(null);
-  cells.push(...days);
-  while (cells.length % 7 !== 0) cells.push(null);
-
-  const colCount = cells.length / 7;
-  const monthLabels: { col: number; label: string }[] = [];
-  let lastMonth = -1;
-  for (let c = 0; c < colCount; c++) {
-    const firstCellInCol = cells[c * 7];
-    if (firstCellInCol) {
-      const d = new Date(firstCellInCol.date + "T00:00:00Z");
-      if (d.getMonth() !== lastMonth) {
-        monthLabels.push({ col: c, label: d.toLocaleDateString(locale, { month: "short", timeZone: "UTC" }) });
-        lastMonth = d.getMonth();
-      }
+  const columns: Cell[][] = [];
+  for (let c = 0; c < WEEKS; c++) {
+    const col: Cell[] = [];
+    for (let r = 0; r < 7; r++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + c * 7 + r, 12);
+      const iso = toLocalISODate(d);
+      col.push({ date: iso, day: byDate.get(iso) ?? null, isFuture: iso > todayIso, isToday: iso === todayIso });
     }
+    columns.push(col);
   }
+  return columns;
+}
 
-  // Day labels dynamically translated
-  const labelRefDate = new Date("2024-01-01T12:00:00Z"); // Start on a Monday
-  const dayLabels = Array.from({ length: 7 }, (_, i) => {
-    if (i % 2 === 0) return "";
-    const d = new Date(labelRefDate);
-    d.setUTCDate(d.getUTCDate() + i);
-    return d.toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" }).slice(0, 3);
+/** Month label at the first column of each month; drops a label that would collide with the next. */
+function monthLabels(columns: Cell[][], locale: AppLocale) {
+  const labels: { col: number; label: string }[] = [];
+  let lastMonth = -1;
+  columns.forEach((col, c) => {
+    const month = parseLocalDate(col[0].date).getMonth();
+    if (month !== lastMonth) {
+      if (labels.length && c - labels[labels.length - 1].col < 3) labels.pop();
+      labels.push({ col: c, label: parseLocalDate(col[0].date).toLocaleDateString(locale, { month: "short" }) });
+      lastMonth = month;
+    }
   });
+  return labels;
+}
 
-  return (
-    <div className="flex flex-col w-full h-full min-h-0">
-      <div className="relative w-full h-[15px] shrink-0" style={{ paddingLeft: '28px' }}>
-        {monthLabels.map(({ col, label }) => (
-          <span
-            key={`${col}-${label}`}
-            className="absolute text-[8px] xl:text-[10px] text-muted-foreground leading-none"
-            style={{ left: `calc(28px + ${col} * (100% - 28px) / ${colCount})` }}
-          >
-            {label}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex w-full aspect-[28/7]">
-        <div className="flex flex-col justify-between shrink-0 h-full py-[1.5%] w-[20px] xl:w-[28px]">
-          {dayLabels.map((label, i) => (
-            <div key={i} className="flex items-center text-[8px] xl:text-[10px] text-muted-foreground leading-none h-full">
-              {label}
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-rows-7 grid-flow-col gap-0.5 xl:gap-1 flex-1 min-w-0 h-full w-full">
-          {cells.map((day, i) => {
-            const isSelected = day?.date === selectedDate;
-            const isInteractive = !!day && day.sessionCount > 0;
-            return (
-              <div
-                key={i}
-                onClick={() => {
-                  if (isInteractive && onSelectDate) onSelectDate(day.date);
-                }}
-                className={cn(
-                  "rounded-[2%] transition-all w-full h-full shrink-0 duration-150",
-                  day !== null
-                    ? cn(
-                        intensityClasses[day.intensity],
-                        isInteractive && "hover:ring-2 hover:ring-primary/50 cursor-pointer z-10",
-                        !isInteractive && "cursor-default",
-                        isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-background z-20 hover:ring-primary"
-                      )
-                    : "bg-transparent"
-                )}
-                title={
-                  day?.date
-                    ? `${new Date(day.date + "T12:00:00Z").toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })} — ${day.sessionCount} sessions`
-                    : undefined
-                }
-              />
-            );
-          })}
-        </div>
-      </div>
-    </div>
+function weekdayLabels(locale: AppLocale) {
+  // 2023-12-31 is a Sunday → index i maps to the grid row i.
+  return Array.from({ length: 7 }, (_, i) =>
+    i % 2 === 1 ? new Date(2023, 11, 31 + i, 12).toLocaleDateString(locale, { weekday: "short" }).replace(".", "") : ""
   );
 }
 
-export function ContributionHeatmap({
-  data,
-  isLoading,
-  selectedDate,
-  onSelectDate,
-  selectedActivities,
-  isLoadingSelected,
-  onSessionDeleted,
-}: ContributionHeatmapProps) {
-  const { settings } = useSettings();
+export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDate }: ContributionHeatmapProps) {
   const { t } = useTranslation();
-  const locale = settings?.dateFormat === "BR" ? "pt-BR" : "en-US";
-  const displaySelectedDate = selectedDate
-    ? new Date(selectedDate + "T12:00:00Z").toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" })
-    : "";
+  const fmt = useFormatters();
+  const now = useNow();
+  const [hover, setHover] = React.useState<{ text: string; x: number; y: number } | null>(null);
+
+  const ready = !isLoading && data && now > 0;
+  const columns = React.useMemo(() => (ready ? buildGrid(now, data) : []), [ready, now, data]);
+  const months = React.useMemo(() => monthLabels(columns, fmt.locale), [columns, fmt.locale]);
+  const weekdays = React.useMemo(() => weekdayLabels(fmt.locale), [fmt.locale]);
+
+  const summary = React.useMemo(() => {
+    let sessions = 0;
+    let seconds = 0;
+    for (const col of columns) for (const cell of col) {
+      sessions += cell.day?.sessionCount ?? 0;
+      seconds += cell.day?.totalSeconds ?? 0;
+    }
+    return { sessions, hours: formatHours(seconds / 3600, fmt.locale) };
+  }, [columns, fmt.locale]);
+
+  const describe = (cell: Cell) => {
+    const date = parseLocalDate(cell.date).toLocaleDateString(fmt.locale, { weekday: "short", day: "numeric", month: "short" });
+    if (!cell.day || cell.day.sessionCount === 0) return t("dashboard.cellEmpty", { date });
+    return t("dashboard.cellLabel", {
+      date,
+      count: cell.day.sessionCount,
+      duration: formatDuration(cell.day.totalSeconds),
+    });
+  };
+
+  const showTip = (e: React.SyntheticEvent<HTMLElement>, cell: Cell) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setHover({ text: describe(cell), x: r.left + r.width / 2, y: r.top });
+  };
 
   return (
-    <Card className="flex flex-col w-full h-full md:overflow-hidden min-h-0 border-border">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>
-            <Activity className="text-primary" />
-            {t("dashboard.heatmap")}
-          </CardTitle>
-          <div className="flex items-center gap-1.5 text-[8px] xl:text-[10px] text-muted-foreground">
-            <span>◦</span>
-            {[0, 1, 2, 3, 4].map((level) => (
-              <div
-                key={level}
-                className={cn("rounded-sm w-2 h-2 xl:w-3 xl:h-3", intensityClasses[level])}
-              />
+    <Card className="flex flex-col md:h-full md:min-h-0">
+      <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardTitle>
+          <Activity className="text-primary" />
+          {t("dashboard.heatmap")}
+        </CardTitle>
+        {ready && (
+          <span className="truncate text-xs tabular-nums text-muted-foreground">
+            {t("dashboard.heatmapSummary", { count: summary.sessions, hours: summary.hours })}
+          </span>
+        )}
+      </CardHeader>
+
+      <CardContent className="flex min-h-0 flex-1 flex-col justify-center gap-3">
+        {!ready ? (
+          <Skeleton className="aspect-[26/8] w-full rounded-md" />
+        ) : (
+          <div
+            className="grid gap-[3px]"
+            style={{ gridTemplateColumns: `auto repeat(${WEEKS}, minmax(0, 1fr))` }}
+            onMouseLeave={() => setHover(null)}
+          >
+            {/* Month row */}
+            <span />
+            {Array.from({ length: WEEKS }, (_, c) => {
+              const m = months.find((x) => x.col === c);
+              return (
+                <span key={`m-${c}`} className="relative h-4">
+                  {m && (
+                    <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] leading-4 text-muted-foreground">
+                      {m.label.replace(".", "")}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+
+            {/* Day rows */}
+            {weekdays.map((label, r) => (
+              <React.Fragment key={`r-${r}`}>
+                <span className="flex items-center pr-1.5 text-[10px] leading-none text-muted-foreground">{label}</span>
+                {columns.map((col, c) => {
+                  const cell = col[r];
+                  if (cell.isFuture) return <span key={`${c}-${r}`} aria-hidden />;
+                  const level = cell.day?.intensity ?? 0;
+                  const active = !!cell.day && cell.day.sessionCount > 0;
+                  const selected = cell.date === selectedDate;
+                  const base = cn(
+                    "aspect-square w-full rounded-[3px] transition-[box-shadow,transform] duration-150",
+                    intensityClasses[level],
+                    cell.isToday && !selected && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card",
+                    selected && "ring-2 ring-primary ring-offset-1 ring-offset-card"
+                  );
+                  return active ? (
+                    <button
+                      key={`${c}-${r}`}
+                      type="button"
+                      aria-label={describe(cell)}
+                      aria-pressed={selected}
+                      onClick={() => onSelectDate?.(cell.date)}
+                      onMouseEnter={(e) => showTip(e, cell)}
+                      onFocus={(e) => showTip(e, cell)}
+                      onBlur={() => setHover(null)}
+                      className={cn(base, "cursor-pointer hover:scale-110 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+                    />
+                  ) : (
+                    <span key={`${c}-${r}`} aria-hidden className={base} onMouseEnter={(e) => showTip(e, cell)} />
+                  );
+                })}
+              </React.Fragment>
             ))}
           </div>
-        </div>
-      </CardHeader>
-      <div className="p-3 xl:p-4 pt-2 xl:pt-3 flex-none shrink-0 border-b border-transparent">
-        {isLoading || !data ? (
-          <Skeleton className="aspect-[28/7] w-full rounded-md" />
-        ) : (
-          <HeatmapGrid days={data} selectedDate={selectedDate} onSelectDate={onSelectDate} locale={locale} />
         )}
-      </div>
 
-      <div className="flex-1 min-h-[220px] md:min-h-0 border-t border-border bg-accent/30 flex flex-col">
-        {selectedDate ? (
-          <RecentActivity
-            data={selectedActivities ?? null}
-            isLoading={isLoadingSelected ?? false}
-            title={`${t("dashboard.sessions")} · ${displaySelectedDate}`}
-            emptyMessage={t("dashboard.noSessions")}
-            hideCard={true}
-            onSessionDeleted={onSessionDeleted}
-          />
-        ) : (
-          <div className="flex-1 flex items-center justify-center p-4 min-h-0">
-            <span className="text-xs xl:text-sm text-muted-foreground italic select-none">
-              {t("dashboard.noActivity")}
-            </span>
-          </div>
+        <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <span className="truncate">{t("dashboard.clickDayHint")}</span>
+          <span className="flex shrink-0 items-center gap-1" aria-hidden>
+            {t("dashboard.less")}
+            {[0, 1, 2, 3, 4].map((l) => (
+              <span key={l} className={cn("h-2.5 w-2.5 rounded-[2px]", intensityClasses[l])} />
+            ))}
+            {t("dashboard.more")}
+          </span>
+        </div>
+      </CardContent>
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {hover && (
+              <motion.div
+                key="heatmap-tip"
+                initial={{ opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: motionDuration.fast, ease: ease.out }}
+                className="pointer-events-none fixed z-[200] -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-overlay"
+                style={{ left: hover.x, top: hover.y - 6 }}
+                role="tooltip"
+              >
+                {hover.text}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </div>
     </Card>
   );
 }

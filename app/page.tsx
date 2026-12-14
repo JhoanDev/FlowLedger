@@ -1,12 +1,25 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
+import { Play, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/app-layout";
+import { Button } from "@/components/ui/button";
+import { StatTiles } from "@/components/dashboard/stat-tiles";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { ContributionHeatmap } from "@/components/dashboard/contribution-heatmap";
 import { DistributionChartCard } from "@/components/dashboard/distribution-chart";
+import { TopRatedRanking } from "@/components/dashboard/top-rated-ranking";
+import { StudyTagRanking } from "@/components/dashboard/study-tag-ranking";
 import { useAsync } from "@/hooks/use-async";
+import { useNow } from "@/hooks/use-now";
+import { useFormatters } from "@/hooks/use-formatters";
+import { fadeUp, stagger } from "@/lib/motion";
+import { formatLongDate, parseLocalDate } from "@/lib/format";
 import {
+  getStats,
   getRecentActivities,
   getActivitiesByDate,
   getHeatmap,
@@ -15,25 +28,26 @@ import {
   getTopRatedWork,
   getTopRatedStudy,
 } from "@/services/dashboard";
-import { TopRatedRanking } from "@/components/dashboard/top-rated-ranking";
-import { StudyTagRanking } from "@/components/dashboard/study-tag-ranking";
-import { motion } from "motion/react";
 import type { ActivityEntry } from "@/types";
-import { useTranslation } from "react-i18next";
 
-const containerVariants = {
-  hidden: {},
-  show: {
-    transition: { staggerChildren: 0.07 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 16, filter: "blur(4px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] as const } },
-};
+function useGreeting(now: number) {
+  const { t } = useTranslation();
+  const { locale } = useFormatters();
+  if (!now) return "";
+  const date = new Date(now);
+  const h = date.getHours();
+  const greeting = h < 12 ? t("dashboard.greetingMorning") : h < 18 ? t("dashboard.greetingAfternoon") : t("dashboard.greetingEvening");
+  return `${greeting} · ${formatLongDate(date, locale)}`;
+}
 
 export default function Dashboard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const fmt = useFormatters();
+  const now = useNow();
+  const subtitle = useGreeting(now);
+
+  const stats = useAsync(getStats);
   const activities = useAsync(getRecentActivities);
   const heatmap = useAsync(getHeatmap);
   const workDist = useAsync(getWorkDistribution);
@@ -41,87 +55,122 @@ export default function Dashboard() {
   const topRatedWork = useAsync(getTopRatedWork);
   const topRatedStudy = useAsync(getTopRatedStudy);
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedActivities, setSelectedActivities] = useState<ActivityEntry[] | null>(null);
-  const [isLoadingSelected, setIsLoadingSelected] = useState(false);
-  const { t } = useTranslation();
+  const [selectedDate, setSelectedDate] = React.useState<string | null>(null);
+  const [selectedActivities, setSelectedActivities] = React.useState<ActivityEntry[] | null>(null);
+  const [isLoadingSelected, setIsLoadingSelected] = React.useState(false);
+  const requestId = React.useRef(0);
 
-  const handleSessionDeleted = useCallback(() => {
+  const loadDay = React.useCallback(async (date: string) => {
+    const id = ++requestId.current;
+    setIsLoadingSelected(true);
+    try {
+      const data = await getActivitiesByDate(date);
+      if (id === requestId.current) setSelectedActivities(data);
+    } catch (error) {
+      console.error(error);
+      if (id === requestId.current) setSelectedActivities([]);
+    } finally {
+      if (id === requestId.current) setIsLoadingSelected(false);
+    }
+  }, []);
+
+  const handleSelectDate = (date: string) => {
+    if (selectedDate === date) {
+      clearSelection();
+      return;
+    }
+    setSelectedDate(date);
+    loadDay(date);
+  };
+
+  const clearSelection = () => {
+    requestId.current++;
+    setSelectedDate(null);
+    setSelectedActivities(null);
+    setIsLoadingSelected(false);
+  };
+
+  const handleSessionDeleted = () => {
+    stats.refetch();
     activities.refetch();
     heatmap.refetch();
     workDist.refetch();
     studyTags.refetch();
     topRatedWork.refetch();
     topRatedStudy.refetch();
-    if (selectedDate) {
-      getActivitiesByDate(selectedDate).then(setSelectedActivities);
-    }
-  }, [selectedDate]);
+    if (selectedDate) loadDay(selectedDate);
+  };
 
-  const handleSelectDate = useCallback(async (date: string) => {
-    if (selectedDate === date) {
-      setSelectedDate(null);
-      setSelectedActivities(null);
-      return;
-    }
-
-    setSelectedDate(date);
-    setIsLoadingSelected(true);
-    try {
-      const data = await getActivitiesByDate(date);
-      setSelectedActivities(data);
-    } catch (error) {
-      console.error(error);
-      setSelectedActivities([]);
-    } finally {
-      setIsLoadingSelected(false);
-    }
-  }, [selectedDate]);
+  const dayTitle = selectedDate
+    ? t("dashboard.daySessions", {
+        date: parseLocalDate(selectedDate).toLocaleDateString(fmt.locale, { weekday: "short", day: "numeric", month: "short" }),
+      })
+    : undefined;
 
   return (
-    <AppLayout title={t("dashboard.title")}>
+    <AppLayout
+      title={t("dashboard.title")}
+      subtitle={subtitle}
+      actions={
+        <Button size="sm" onClick={() => router.push("/session")}>
+          <Play className="h-3.5 w-3.5 fill-current" />
+          {t("session.startSession")}
+        </Button>
+      }
+    >
       <motion.div
-        variants={containerVariants}
+        variants={stagger(0.05)}
         initial="hidden"
         animate="show"
-        className="grid auto-rows-max md:auto-rows-auto gap-3 xl:gap-4 h-auto md:h-full md:overflow-hidden w-full max-w-full grid-cols-1 md:grid-cols-3 md:grid-rows-[1.2fr_1fr]"
+        className="flex flex-col gap-3 md:h-full md:min-h-[700px] xl:gap-4"
       >
-        {/* Heatmap — 1 column, row 1 */}
-        <motion.div variants={itemVariants} className="min-h-0 flex flex-col">
-          <ContributionHeatmap
-            data={heatmap.data}
-            isLoading={heatmap.isLoading}
-            selectedDate={selectedDate}
-            onSelectDate={handleSelectDate}
-            selectedActivities={selectedActivities}
-            isLoadingSelected={isLoadingSelected}
-            onSessionDeleted={handleSessionDeleted}
-          />
-        </motion.div>
+        <StatTiles stats={stats.data} isLoading={stats.isLoading} />
 
-        {/* Recent Sessions — spans 2 columns on desktop */}
-        <motion.div variants={itemVariants} className="md:col-span-2 min-h-0 flex flex-col min-w-0">
-          <RecentActivity data={activities.data} isLoading={activities.isLoading} onSessionDeleted={handleSessionDeleted} />
-        </motion.div>
+        <div className="grid grid-cols-1 gap-3 md:min-h-0 md:flex-1 md:grid-cols-3 md:grid-rows-[auto_minmax(0,1fr)] xl:gap-4">
+          <motion.div variants={fadeUp} className="min-w-0 md:col-span-2">
+            <ContributionHeatmap
+              data={heatmap.data}
+              isLoading={heatmap.isLoading}
+              selectedDate={selectedDate}
+              onSelectDate={handleSelectDate}
+            />
+          </motion.div>
 
-        {/* Work Distribution — 1 column, row 2 */}
-        <motion.div variants={itemVariants} className="min-h-0 flex flex-col">
-          <DistributionChartCard data={workDist.data} isLoading={workDist.isLoading} />
-        </motion.div>
+          {/* contain-size: the list must not dictate the row height (the heatmap does). */}
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0 md:contain-size">
+            <RecentActivity
+              data={selectedDate ? selectedActivities : activities.data}
+              isLoading={selectedDate ? isLoadingSelected : activities.isLoading}
+              title={dayTitle}
+              emptyMessage={selectedDate ? t("dashboard.noSessions") : undefined}
+              listKey={selectedDate ?? "recent"}
+              onSessionDeleted={handleSessionDeleted}
+              action={
+                selectedDate && (
+                  <Button variant="ghost" size="icon-sm" className="-my-1.5" onClick={clearSelection} aria-label={t("dashboard.backToRecent")} title={t("dashboard.backToRecent")}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                )
+              }
+            />
+          </motion.div>
 
-        {/* Study Focus — 1 column, row 2 */}
-        <motion.div variants={itemVariants} className="min-h-0 flex flex-col">
-          <StudyTagRanking data={studyTags.data} isLoading={studyTags.isLoading} />
-        </motion.div>
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
+            <DistributionChartCard data={workDist.data} isLoading={workDist.isLoading} />
+          </motion.div>
 
-        {/* Top Rated — 1 column, row 2 */}
-        <motion.div variants={itemVariants} className="min-h-0 flex flex-col">
-          <TopRatedRanking
-            workItems={topRatedWork.data || []}
-            studyItems={topRatedStudy.data || []}
-            isLoading={topRatedWork.isLoading || topRatedStudy.isLoading}
-          />
-        </motion.div>
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
+            <StudyTagRanking data={studyTags.data} isLoading={studyTags.isLoading} />
+          </motion.div>
+
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
+            <TopRatedRanking
+              workItems={topRatedWork.data || []}
+              studyItems={topRatedStudy.data || []}
+              isLoading={topRatedWork.isLoading || topRatedStudy.isLoading}
+            />
+          </motion.div>
+        </div>
       </motion.div>
     </AppLayout>
   );

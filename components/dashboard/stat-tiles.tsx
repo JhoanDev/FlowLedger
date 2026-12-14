@@ -1,0 +1,119 @@
+"use client";
+
+import * as React from "react";
+import { motion } from "motion/react";
+import { BookOpen, Briefcase, Flame, Minus, Target, TrendingDown, TrendingUp } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
+import { fadeUp } from "@/lib/motion";
+import { useFormatters } from "@/hooks/use-formatters";
+import type { DashboardStats } from "@/types";
+
+interface TileProps {
+  label: string;
+  icon: React.ElementType;
+  iconClass: string;
+  value: React.ReactNode;
+  footer?: React.ReactNode;
+  isLoading: boolean;
+}
+
+function Tile({ label, icon: Icon, iconClass, value, footer, isLoading }: TileProps) {
+  return (
+    <motion.div variants={fadeUp} className="min-w-0">
+      <Card className="flex h-full flex-col gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
+          <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md", iconClass)} aria-hidden>
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+        </div>
+        {isLoading ? (
+          <div className="space-y-2 pt-0.5">
+            <div className="shimmer h-7 w-20 rounded" />
+            <div className="shimmer h-3 w-32 rounded" />
+          </div>
+        ) : (
+          <>
+            <div className="text-2xl font-semibold leading-8 tracking-tight tabular-nums text-foreground">{value}</div>
+            {footer && <div className="min-h-4 text-xs text-muted-foreground">{footer}</div>}
+          </>
+        )}
+      </Card>
+    </motion.div>
+  );
+}
+
+function Trend({ value }: { value: number }) {
+  const { t } = useTranslation();
+  const { locale } = useFormatters();
+  if (value === 0) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Minus className="h-3 w-3" aria-hidden />
+        {t("dashboard.trendFlat")}
+      </span>
+    );
+  }
+  const up = value > 0;
+  const formatted = new Intl.NumberFormat(locale, { signDisplay: "exceptZero", maximumFractionDigits: 0 }).format(value);
+  const Icon = up ? TrendingUp : TrendingDown;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1">
+      <Icon className={cn("h-3 w-3 shrink-0", up ? "text-success" : "text-destructive")} aria-hidden />
+      <span className={cn("font-medium tabular-nums", up ? "text-success" : "text-destructive")}>{formatted}%</span>
+      <span className="truncate">{t("dashboard.vsPrevious")}</span>
+    </span>
+  );
+}
+
+export function StatTiles({ stats, isLoading }: { stats: DashboardStats | null; isLoading: boolean }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const loading = isLoading || !stats;
+
+  const goalsPct = stats && stats.goalsTotal > 0 ? (stats.goalsMet / stats.goalsTotal) * 100 : 0;
+
+  return (
+    <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 xl:gap-4">
+      <Tile
+        label={`${t("dashboard.workHours")} · ${t("dashboard.last30Days")}`}
+        icon={Briefcase}
+        iconClass="bg-work-muted text-work-muted-foreground"
+        isLoading={loading}
+        value={stats ? fmt.hours(stats.workHours) : null}
+        footer={stats && <Trend value={stats.workTrend} />}
+      />
+      <Tile
+        label={`${t("dashboard.studyHours")} · ${t("dashboard.last30Days")}`}
+        icon={BookOpen}
+        iconClass="bg-study-muted text-study-muted-foreground"
+        isLoading={loading}
+        value={stats ? fmt.hours(stats.studyHours) : null}
+        footer={stats && <Trend value={stats.studyTrend} />}
+      />
+      <Tile
+        label={t("dashboard.streak")}
+        icon={Flame}
+        iconClass="bg-warning/15 text-warning"
+        isLoading={loading}
+        value={stats ? t("dashboard.daysCount", { count: stats.currentStreak }) : null}
+        footer={stats && t("dashboard.bestStreakValue", { count: stats.bestStreak })}
+      />
+      <Tile
+        label={`${t("dashboard.goalsMet")} · ${t("dashboard.thisWeek")}`}
+        icon={Target}
+        iconClass="bg-primary-muted text-primary-muted-foreground"
+        isLoading={loading}
+        value={
+          stats && stats.goalsTotal > 0
+            ? t("dashboard.goalsMetValue", { met: stats.goalsMet, total: stats.goalsTotal })
+            : <span className="text-base font-medium text-muted-foreground">{t("dashboard.noGoalsThisWeek")}</span>
+        }
+        footer={stats && stats.goalsTotal > 0 && <Progress value={goalsPct} className="mt-1.5 h-1.5" aria-label={t("dashboard.goalsMet")} />}
+      />
+    </div>
+  );
+}

@@ -13,6 +13,30 @@ interface SettingsContextType {
 
 const SettingsContext = React.createContext<SettingsContextType | undefined>(undefined);
 
+function applyThemeClass(theme: ThemeOption) {
+  const root = window.document.documentElement;
+  const resolved =
+    theme === "system"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light"
+      : theme;
+  root.classList.remove("light", "dark");
+  root.classList.add(resolved);
+  root.style.colorScheme = resolved;
+}
+
+function applyLanguage(language: LanguageOption) {
+  // Map the app's LanguageOption to i18n locale keys
+  const localeMap: Record<LanguageOption, string> = {
+    en: "en",
+    pt: "pt-BR",
+    es: "en", // es not implemented yet, fallback to en
+  };
+  i18n.changeLanguage(localeMap[language]);
+  window.document.documentElement.lang = localeMap[language];
+}
+
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = React.useState<AppSettings | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -30,26 +54,15 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return () => { mounted = false; };
   }, []);
 
-  const applyThemeClass = (theme: ThemeOption) => {
-    const root = window.document.documentElement;
-    root.classList.remove("light", "dark");
-    if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      root.classList.add(systemTheme);
-    } else {
-      root.classList.add(theme);
-    }
-  };
-
-  const applyLanguage = (language: LanguageOption) => {
-    // Map the app's LanguageOption to i18n locale keys
-    const localeMap: Record<LanguageOption, string> = {
-      en: "en",
-      pt: "pt-BR",
-      es: "en", // es not implemented yet, fallback to en
-    };
-    i18n.changeLanguage(localeMap[language]);
-  };
+  // While on "system", follow live OS light/dark changes.
+  const theme = settings?.theme;
+  React.useEffect(() => {
+    if (theme !== "system") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyThemeClass("system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [theme]);
 
   const updateSetting = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     if (!settings) return;
