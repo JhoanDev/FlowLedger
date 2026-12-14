@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { BrandMark } from "@/components/ui/brand-mark";
 import {
   BookOpen,
   Settings,
@@ -23,8 +24,6 @@ import { duration, ease, spring } from "@/lib/motion";
 
 export const SIDEBAR_WIDTH = 232;
 export const SIDEBAR_COLLAPSED_WIDTH = 64;
-
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 /* Shared row geometry: icons stay at the same x in both states, so only the
    label fades while the width animates (no horizontal icon jump). */
@@ -148,20 +147,7 @@ export function Sidebar({
     >
       {/* Brand — doubles as a window drag region in Tauri */}
       <div data-tauri-drag-region className="flex h-14 shrink-0 items-center gap-3 px-[18px]">
-        <img
-          src={`${basePath}/flowledger-mark-light.svg`}
-          alt=""
-          width={28}
-          height={28}
-          className="pointer-events-none block shrink-0 dark:hidden"
-        />
-        <img
-          src={`${basePath}/flowledger-mark-dark.svg`}
-          alt=""
-          width={28}
-          height={28}
-          className="pointer-events-none hidden shrink-0 dark:block"
-        />
+        <BrandMark size={28} />
         <AnimatePresence initial={false}>
           {!isCollapsed && (
             <motion.span

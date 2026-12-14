@@ -23,6 +23,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { duration, ease, fadeUp, stagger } from "@/lib/motion";
 import { emphasize } from "@/lib/rich-text";
 import { useSettings } from "@/providers/settings-provider";
@@ -30,7 +31,6 @@ import { useToast } from "@/providers/toast-provider";
 import { exportDataVault, importDataVault, wipeAllData } from "@/services/settingsService";
 import type { AppSettings, DateFormatOption, LanguageOption, ThemeOption, TimeFormatOption } from "@/types";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const appVersion = process.env.NEXT_PUBLIC_APP_VERSION || "";
 
 /* ─── Layout helpers ────────────────────────────────────────────── */
@@ -298,8 +298,7 @@ export default function SettingsPage() {
         </Section>
 
         <motion.footer variants={fadeUp} className="flex items-center gap-3 px-1 pt-2 text-xs text-muted-foreground">
-          <img src={`${basePath}/flowledger-mark-light.svg`} alt="" width={24} height={24} className="block dark:hidden" />
-          <img src={`${basePath}/flowledger-mark-dark.svg`} alt="" width={24} height={24} className="hidden dark:block" />
+          <BrandMark size={24} />
           <div>
             <p className="font-medium text-foreground">
               FlowLedger{appVersion && <span className="ml-1.5 font-normal text-muted-foreground">{t("settings.version", { version: appVersion })}</span>}

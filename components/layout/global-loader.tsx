@@ -4,8 +4,8 @@ import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
 
 import { useSettings } from "@/providers/settings-provider";
+import { BrandMark } from "@/components/ui/brand-mark";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export function GlobalLoader() {
   const { isLoading: isSettingsLoading } = useSettings();
@@ -39,16 +39,7 @@ export function GlobalLoader() {
             className="flex flex-col items-center gap-6"
           >
             <div className="relative w-28 h-28 rounded-3xl overflow-hidden border border-border/50 emissive-border flex items-center justify-center p-5">
-              <img 
-                src={`${basePath}/flowledger-mark-light.svg`} 
-                alt="" 
-                className="w-full h-full object-contain block dark:hidden" 
-              />
-              <img 
-                src={`${basePath}/flowledger-mark-dark.svg`} 
-                alt="" 
-                className="w-full h-full object-contain hidden dark:block" 
-              />
+              <BrandMark size={72} className="h-full w-full object-contain" />
             </div>
             
             <motion.div 

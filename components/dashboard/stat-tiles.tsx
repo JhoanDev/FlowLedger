@@ -24,8 +24,8 @@ function Tile({ label, icon: Icon, iconClass, value, footer, isLoading }: TilePr
   return (
     <motion.div variants={fadeUp} className="min-w-0">
       <Card className="flex h-full flex-col gap-2 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
+        <div className="flex items-start justify-between gap-2">
+          <span className="line-clamp-2 text-xs font-medium leading-4 text-muted-foreground">{label}</span>
           <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md", iconClass)} aria-hidden>
             <Icon className="h-3.5 w-3.5" />
           </span>

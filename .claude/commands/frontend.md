@@ -42,7 +42,9 @@ export async function getProjects(): Promise<Project[]> {
 ## 3. Animações (Framer Motion)
 
 - **Feedback Tátil:** Elementos clicáveis usam `<Button>` (wrapper de
-  `motion.button` com `whileTap={{ scale: 0.98 }}`).
+  `motion.button` com `whileTap={{ scale: 0.97 }}`, sem scale no hover).
+- **Presets:** importe de `lib/motion.ts` (`spring`, `duration`, `fadeUp`,
+  `stagger`, `popover`).
 - **Timer Sem Oscilação:** Use `tabular-nums`. Isole dígitos em contêineres com
   `<AnimatePresence mode="popLayout">` para evitar layout shifts.
 - **Transições:** Use `layoutId` para alternar estados visuais suavemente.
@@ -63,10 +65,17 @@ export async function getProjects(): Promise<Project[]> {
 - **Grid/Flex Fluido:** Nunca use `min-w` fixo nos cards. Use `min-w-0 flex-1`.
 - **Tiling (Layout Adaptativo):** Listas viram carrosséis com
   `flex overflow-x-auto snap-x` em telas muito estreitas.
-- **Sidebar Adaptativa:** Fixa em `>= lg`. Em telas menores, recolhe para menu
-  hambúrguer overlay (`TopNav`).
-- **Estados Obrigatórios:** Trate `isLoading` (Skeletons) e `error` de forma
-  explícita. Nunca deixe a tela vazia.
+- **Shell:** `AppShell` vive no layout raiz (não remonta). Sidebar visível
+  em `>= md`, recolhível (Ctrl+B); abaixo disso vira gaveta (`TopNav`).
+  Páginas renderizam `<AppLayout title subtitle actions>`; para ocupar a
+  altura toda em desktop use `lg:h-full` no root da página.
+- **Estados Obrigatórios:** Trate `isLoading` (Skeletons com `shimmer`),
+  vazio (`EmptyState`) e erro (toast / `FormError`). Nunca deixe a tela vazia.
+- **`useAsync`:** stale-while-revalidate — `isLoading` só no primeiro load,
+  `refetch` não pisca skeleton (`isRefreshing` separado). Mutações não devem
+  ligar o loading global da lista.
+- **Containers com scroll + itens recolhíveis:** wrappers `overflow-hidden`
+  animados precisam de `shrink-0` (senão o flexbox os encolhe a zero).
 
 ## 5. Tipografia & Acessibilidade
 
@@ -77,3 +86,17 @@ export async function getProjects(): Promise<Project[]> {
   ícones.
 - **Status:** Transmitidos por cor + ícone + texto (nunca apenas cor).
 - **Teclado:** `Tab` em ordem visual; `Esc` fecha modais e palettes.
+
+## 6. Formatação, datas & feedback
+
+- **Formatação:** `useFormatters()` (locale do i18n + 12h/24h) e
+  `lib/format.ts` (`formatDuration`, `formatHours`, `formatRelativeDate`...).
+  Não duplique `formatDuration` em componentes.
+- **Datas locais:** `parseLocalDate("YYYY-MM-DD")` e `toLocalISODate(date)`.
+  Horários digitados pelo usuário viram `new Date("YYYY-MM-DDTHH:mm:00")`
+  (local) → `toISOString()`. Nunca concatene `Z` em hora local.
+- **"Agora":** `useNow()` (relógio compartilhado), nunca `Date.now()` no render.
+- **Feedback:** `useToast()` para sucesso/erro de ações; `ConfirmDialog` para
+  qualquer exclusão. Proibido `alert()`.
+- **Plurais:** sufixos `_one`/`_other` do i18next com `count`. Proibido
+  montar texto com `.replace()` sobre traduções.
