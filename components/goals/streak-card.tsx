@@ -1,50 +1,74 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Flame, Trophy } from "lucide-react";
-import type { StreakInfo } from "@/types";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import type { StreakInfo } from "@/types";
 
 interface StreakCardProps {
   data: StreakInfo | null;
   isLoading: boolean;
 }
 
+function StreakStat({
+  icon: Icon,
+  iconClass,
+  label,
+  value,
+  isLoading,
+}: {
+  icon: React.ElementType;
+  iconClass: string;
+  label: string;
+  value?: number;
+  isLoading: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-1 items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", iconClass)} aria-hidden>
+        <Icon className="h-5 w-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs text-muted-foreground">{label}</p>
+        {isLoading || value === undefined ? (
+          <div className="shimmer mt-1 h-7 w-20 rounded" />
+        ) : (
+          <p className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">
+            {t("dashboard.daysCount", { count: value })}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function StreakCard({ data, isLoading }: StreakCardProps) {
   const { t } = useTranslation();
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <CardHeader>
         <CardTitle>
-          <Flame className="text-primary" />
+          <Flame className="text-warning" />
           {t("goals.streak")}
         </CardTitle>
       </CardHeader>
-
-      <CardContent>
-        {isLoading || !data ? (
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-            <Skeleton className="h-20 flex-1 rounded-lg" />
-            <Skeleton className="h-20 flex-1 rounded-lg" />
-          </div>
-        ) : (
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-            {/* Current Streak */}
-            <div className="flex-1 p-4 rounded-lg bg-muted/50 text-center space-y-1">
-              <Flame className="h-6 w-6 text-work mx-auto" />
-              <div className="text-3xl font-bold tabular-nums">{data.currentStreak}</div>
-              <div className="text-xs text-muted-foreground">{t("goals.currentStreak")} ({t("dashboard.days")})</div>
-            </div>
-
-            {/* Best Streak */}
-            <div className="flex-1 p-4 rounded-lg bg-muted/50 text-center space-y-1">
-              <Trophy className="h-6 w-6 text-primary mx-auto" />
-              <div className="text-3xl font-bold tabular-nums">{data.bestStreak}</div>
-              <div className="text-xs text-muted-foreground">{t("goals.bestStreak")} ({t("dashboard.days")})</div>
-            </div>
-          </div>
-        )}
+      <CardContent className="flex flex-1 flex-col gap-3 sm:flex-row">
+        <StreakStat
+          icon={Flame}
+          iconClass="bg-warning/15 text-warning"
+          label={t("goals.currentStreak")}
+          value={data?.currentStreak}
+          isLoading={isLoading || !data}
+        />
+        <StreakStat
+          icon={Trophy}
+          iconClass="bg-primary-muted text-primary-muted-foreground"
+          label={t("goals.bestStreak")}
+          value={data?.bestStreak}
+          isLoading={isLoading || !data}
+        />
       </CardContent>
     </Card>
   );

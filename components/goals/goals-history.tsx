@@ -1,17 +1,15 @@
 "use client";
 
 import * as React from "react";
+import { CheckCircle2, Circle, History } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { History, CheckCircle2, XCircle } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { parseLocalDate, type AppLocale } from "@/lib/format";
+import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalSummary } from "@/types";
-import { useSettings } from "@/providers/settings-provider";
-import { useTranslation } from "react-i18next";
-
-// ─── Types ──────────────────────────────────────────────────────
 
 interface GoalsHistoryProps {
   history: { weekStart: string; goals: WeeklyGoal[] }[] | null;
@@ -19,155 +17,119 @@ interface GoalsHistoryProps {
   isLoading: boolean;
 }
 
-// ─── Summary Stats ──────────────────────────────────────────────
-
-function SummaryBar({ summary }: { summary: WeeklyGoalSummary }) {
+function SummaryStats({ summary }: { summary: WeeklyGoalSummary }) {
   const { t } = useTranslation();
-  const successRate =
-    summary.totalCreated > 0
-      ? Math.round((summary.totalMet / summary.totalCreated) * 100)
-      : 0;
-
+  const fmt = useFormatters();
+  const successRate = summary.totalCreated > 0 ? Math.round((summary.totalMet / summary.totalCreated) * 100) : 0;
+  const stats = [
+    { label: t("goals.totalGoals"), value: summary.totalCreated },
+    { label: t("dashboard.goalsMet"), value: summary.totalMet, className: "text-success" },
+    { label: t("goals.successRate"), value: `${successRate}%` },
+    { label: t("goals.avgHours"), value: `${fmt.hours(summary.avgHoursPerWeek)}`, suffix: t("goals.perWeekSuffix") },
+  ];
   return (
-    <div className="flex gap-1.5 xl:gap-4 p-2 xl:p-3 rounded-lg bg-muted/50 overflow-x-auto md:overflow-x-visible">
-      <div className="flex-1 text-center shrink-0 min-w-[60px] md:min-w-0">
-        <div className="text-sm xl:text-base font-bold tabular-nums">{summary.totalCreated}</div>
-        <div className="text-[10px] xl:text-xs text-muted-foreground">{t("goals.weeklyGoals")}</div>
-      </div>
-      <div className="w-px bg-border shrink-0" />
-      <div className="flex-1 text-center shrink-0 min-w-[60px] md:min-w-0">
-        <div className="text-sm xl:text-base font-bold tabular-nums text-success">{summary.totalMet}</div>
-        <div className="text-[10px] xl:text-xs text-muted-foreground">{t("dashboard.goalsMet") || "Goals Met"}</div>
-      </div>
-      <div className="w-px bg-border shrink-0" />
-      <div className="flex-1 text-center shrink-0 min-w-[60px] md:min-w-0">
-        <div className="text-sm xl:text-base font-bold tabular-nums">{successRate}%</div>
-        <div className="text-[10px] xl:text-xs text-muted-foreground">{t("goals.progress") || "Success Rate"}</div>
-      </div>
-      <div className="w-px bg-border shrink-0" />
-      <div className="flex-1 text-center shrink-0 min-w-[60px] md:min-w-0">
-        <div className="text-sm xl:text-base font-bold tabular-nums">{summary.avgHoursPerWeek}h</div>
-        <div className="text-[10px] xl:text-xs text-muted-foreground">{t("dashboard.hours")} / {t("goals.days").replace("dias", "sem").replace("days", "wk")}</div>
-      </div>
-    </div>
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+      {stats.map((s) => (
+        <div key={s.label} className="bg-card px-3 py-2.5">
+          <dt className="truncate text-[11px] text-muted-foreground">{s.label}</dt>
+          <dd className={cn("mt-0.5 text-base font-semibold tabular-nums", s.className)}>
+            {s.value}
+            {s.suffix && <span className="text-xs font-normal text-muted-foreground">{s.suffix}</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-// ─── Week Block ─────────────────────────────────────────────────
-
-function formatWeekLabel(weekStart: string, locale: string): string {
-  const start = new Date(weekStart);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 6);
-
-  const format = (d: Date) =>
-    d.toLocaleDateString(locale, { month: "short", day: "numeric" });
-
-  return `${format(start)} – ${format(end)}`;
+function weekLabel(weekStart: string, locale: AppLocale): string {
+  const start = parseLocalDate(weekStart);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
+  const f = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  return `${f(start)} – ${f(end)}`;
 }
 
-function WeekBlock({ weekStart, goals, locale }: { weekStart: string; goals: WeeklyGoal[]; locale: string }) {
-  const totalMet = goals.filter((g) => g.currentHours >= g.targetHours).length;
+function WeekBlock({ weekStart, goals }: { weekStart: string; goals: WeeklyGoal[] }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const met = goals.filter((g) => g.currentHours >= g.targetHours).length;
+  const allMet = met === goals.length && goals.length > 0;
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-0">
-        <span className="text-xs xl:text-sm font-medium">{formatWeekLabel(weekStart, locale)}</span>
-        <span className="text-[10px] xl:text-xs text-muted-foreground">
-          {totalMet}/{goals.length} met
+    <section className="space-y-2.5">
+      <header className="flex items-center justify-between gap-2">
+        <h4 className="text-[13px] font-medium">{weekLabel(weekStart, fmt.locale)}</h4>
+        <span className={cn("text-[11px] tabular-nums", allMet ? "font-medium text-success" : "text-muted-foreground")}>
+          {t("goals.weekMet", { met, total: goals.length })}
         </span>
-      </div>
-
-      {goals.map((goal) => {
-        const percentage = Math.min(
-          100,
-          Math.round((goal.currentHours / goal.targetHours) * 100)
-        );
-        const isComplete = goal.currentHours >= goal.targetHours;
-        const isWork = goal.type === "WORK";
-
-        return (
-          <div key={goal.id} className="flex items-center gap-3">
-            {isComplete ? (
-              <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
-            ) : (
-              <XCircle className="h-4 w-4 text-muted-foreground shrink-0" />
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      isWork ? "bg-work" : "bg-study"
-                    )}
-                  />
-                  <span className="text-xs font-medium truncate">{goal.label}</span>
+      </header>
+      <ul className="space-y-2">
+        {goals.map((goal) => {
+          const pct = goal.targetHours > 0 ? Math.min(100, Math.round((goal.currentHours / goal.targetHours) * 100)) : 0;
+          const done = goal.currentHours >= goal.targetHours;
+          const isWork = goal.type === "WORK";
+          return (
+            <li key={goal.id} className="flex items-center gap-3">
+              {done ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-label={t("goals.goalMet")} />
+              ) : (
+                <Circle className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", isWork ? "bg-work" : "bg-study")} />
+                    <span className="truncate text-xs font-medium">{goal.label}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    {fmt.hours(goal.currentHours)} / {goal.targetHours}h
+                  </span>
                 </div>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {goal.currentHours}/{goal.targetHours}h
-                </span>
+                <Progress
+                  value={pct}
+                  className="h-1.5"
+                  indicatorClassName={done ? "bg-success" : isWork ? "bg-work" : "bg-study"}
+                  aria-label={goal.label}
+                />
               </div>
-              <Progress
-                value={percentage}
-                className="h-1.5"
-                indicatorClassName={cn(
-                  isComplete ? "bg-success" : isWork ? "bg-work" : "bg-study"
-                )}
-              />
-            </div>
-          </div>
-        );
-      })}
-    </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
-
-// ─── Main Component ─────────────────────────────────────────────
 
 export function GoalsHistory({ history, summary, isLoading }: GoalsHistoryProps) {
-  const { settings } = useSettings();
   const { t } = useTranslation();
-  const locale = settings?.dateFormat === "BR" ? "pt-BR" : "en-US";
-
-  // Skip current week — show only past weeks
+  // Skip the current week — it lives in the "This week" card.
   const pastWeeks = history?.slice(1) ?? [];
 
   return (
-    <Card className="flex flex-col h-auto lg:h-full">
+    <Card className="flex h-auto flex-col lg:h-full">
       <CardHeader>
         <CardTitle>
-          <History className="text-primary" />
-          {t("projects.sessionHistory")}
+          <History className="text-muted-foreground" />
+          {t("goals.history")}
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col gap-4 min-h-0">
-        {/* Summary */}
-        {isLoading || !summary ? (
-          <Skeleton className="h-16 w-full rounded-lg" />
-        ) : (
-          <SummaryBar summary={summary} />
-        )}
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5">
+        {isLoading || !summary ? <div className="shimmer h-[58px] w-full rounded-lg" /> : <SummaryStats summary={summary} />}
 
-        {/* Past weeks */}
-        <div className="flex-1 md:overflow-y-auto min-h-0 space-y-5">
+        <div className="min-h-0 flex-1 space-y-6 md:overflow-y-auto">
           {isLoading || !history ? (
             Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="space-y-2">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-6 w-full" />
-                <Skeleton className="h-6 w-full" />
+              <div key={i} className="space-y-2.5">
+                <div className="shimmer h-4 w-36 rounded" />
+                <div className="shimmer h-6 w-full rounded" />
+                <div className="shimmer h-6 w-full rounded" />
               </div>
             ))
           ) : pastWeeks.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-6 text-center">
-              {t("common.empty")}
-            </p>
+            <EmptyState icon={History} title={t("goals.noHistory")} description={t("goals.noHistoryDesc")} size="sm" />
           ) : (
-            pastWeeks.map(({ weekStart, goals }) => (
-              <WeekBlock key={weekStart} weekStart={weekStart} goals={goals} locale={locale} />
-            ))
+            pastWeeks.map(({ weekStart, goals }) => <WeekBlock key={weekStart} weekStart={weekStart} goals={goals} />)
           )}
         </div>
       </CardContent>

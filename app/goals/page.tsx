@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { motion } from "motion/react";
 import { AppLayout } from "@/components/layout/app-layout";
+import { fadeUp, stagger } from "@/lib/motion";
 import { CurrentWeekGoals } from "@/components/goals/current-week-goals";
 import { GoalsHistory } from "@/components/goals/goals-history";
 import { StreakCard } from "@/components/goals/streak-card";
@@ -13,7 +15,7 @@ import { useAsync } from "@/hooks/use-async";
 
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
-import type { SessionType, WeeklyGoalInput } from "@/types";
+import type { WeeklyGoalInput } from "@/types";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/providers/toast-provider";
 
@@ -47,6 +49,7 @@ export default function GoalsPage() {
     } catch (err) {
       console.error(err);
       toast.error(t("toast.goalFailed"), t("toast.tryAgain"));
+      throw err;
     }
   };
 
@@ -66,36 +69,46 @@ export default function GoalsPage() {
     } catch (err) {
       console.error(err);
       toast.error(t("toast.goalFailed"), t("toast.tryAgain"));
+      throw err;
     }
   };
 
   return (
     <AppLayout title={t("goals.title")}>
-      <div className="flex flex-col gap-4 lg:gap-6 h-auto lg:h-full lg:overflow-hidden w-full max-w-full">
+      <motion.div
+        variants={stagger(0.05)}
+        initial="hidden"
+        animate="show"
+        className="flex h-auto w-full flex-col gap-4 lg:h-full lg:min-h-0 xl:gap-6"
+      >
         {/* Row 1 — Streak + Consistency */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 shrink-0">
-          <StreakCard data={streakInfo} isLoading={isLoadingStats} />
-          <ConsistencyGrid data={consistencyDays} isLoading={isLoadingStats} />
+        <div className="grid shrink-0 grid-cols-1 gap-4 md:grid-cols-[2fr_3fr] xl:gap-6">
+          <motion.div variants={fadeUp} className="flex min-w-0 flex-col">
+            <StreakCard data={streakInfo} isLoading={isLoadingStats} />
+          </motion.div>
+          <motion.div variants={fadeUp} className="flex min-w-0 flex-col">
+            <ConsistencyGrid data={consistencyDays} isLoading={isLoadingStats} />
+          </motion.div>
         </div>
 
-        {/* Row 2 — Current Week Goals + History */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 h-auto lg:h-full lg:flex-1 min-h-0">
-          <CurrentWeekGoals
-            goals={goals}
-            projects={projectsQuery.data ?? []}
-            tags={tagsQuery.data ?? []}
-            isLoading={isLoadingGoals}
-            onAdd={handleAddGoal}
-            onEdit={handleEditGoal}
-            onRemove={handleRemoveGoal}
-          />
-          <GoalsHistory
-            history={history}
-            summary={summary}
-            isLoading={isLoadingGoals}
-          />
+        {/* Row 2 — This week + History */}
+        <div className="grid min-h-0 grid-cols-1 gap-4 lg:flex-1 lg:grid-cols-2 xl:gap-6">
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
+            <CurrentWeekGoals
+              goals={goals}
+              projects={projectsQuery.data ?? []}
+              tags={tagsQuery.data ?? []}
+              isLoading={isLoadingGoals}
+              onAdd={handleAddGoal}
+              onEdit={handleEditGoal}
+              onRemove={handleRemoveGoal}
+            />
+          </motion.div>
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
+            <GoalsHistory history={history} summary={summary} isLoading={isLoadingGoals} />
+          </motion.div>
         </div>
-      </div>
+      </motion.div>
     </AppLayout>
   );
 }

@@ -1,81 +1,84 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { CalendarCheck } from "lucide-react";
-import type { ConsistencyDay } from "@/types";
-import { useSettings } from "@/providers/settings-provider";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { parseLocalDate, toLocalISODate } from "@/lib/format";
+import { useFormatters } from "@/hooks/use-formatters";
+import { useNow } from "@/hooks/use-now";
+import type { ConsistencyDay } from "@/types";
 
 interface ConsistencyGridProps {
   data: ConsistencyDay[] | null;
   isLoading: boolean;
 }
 
-function DayCell({ day, locale }: { day: ConsistencyDay, locale: string }) {
-  const date = new Date(day.date);
-  const dayNum = date.getDate();
-  const dayName = date.toLocaleDateString(locale, { weekday: "short" }).slice(0, 2);
-  const todayStr = new Date().toISOString().split("T")[0];
-  const isToday = day.date === todayStr;
-
-  return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center rounded-md p-1.5 transition-colors duration-200",
-        day.hasActivity
-          ? "bg-success/15 text-success"
-          : "bg-muted/50 text-muted-foreground",
-        isToday && "ring-1 ring-primary/50"
-      )}
-      title={`${day.date}${day.hasActivity ? " — active" : " — no activity"}`}
-    >
-      <span className="text-[10px] leading-none">{dayName}</span>
-      <span className="text-sm font-medium tabular-nums leading-tight">{dayNum}</span>
-    </div>
-  );
-}
-
 export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
-  const { settings } = useSettings();
   const { t } = useTranslation();
-  const locale = settings?.dateFormat === "BR" ? "pt-BR" : "en-US";
+  const { locale } = useFormatters();
+  const now = useNow();
+  const todayIso = now ? toLocalISODate(new Date(now)) : "";
 
   const activeDays = data?.filter((d) => d.hasActivity).length ?? 0;
   const totalDays = data?.length ?? 30;
   const rate = totalDays > 0 ? Math.round((activeDays / totalDays) * 100) : 0;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>
-            <CalendarCheck className="text-primary" />
-            {t("goals.consistency")}
-          </CardTitle>
-          {data && (
-            <span className="text-[10px] xl:text-xs text-muted-foreground">
-              {activeDays}/{totalDays} {t("dashboard.days")} ({rate}%)
-            </span>
-          )}
-        </div>
+    <Card className="flex h-full flex-col">
+      <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardTitle>
+          <CalendarCheck className="text-success" />
+          {t("goals.consistency")}
+        </CardTitle>
+        <span className="text-xs text-muted-foreground">{t("goals.last30")}</span>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col gap-3">
         {isLoading || !data ? (
-          <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
+          <div className="grid grid-cols-10 gap-1.5">
             {Array.from({ length: 30 }).map((_, i) => (
-              <Skeleton key={i} className="h-8 sm:h-11 rounded-md" />
+              <div key={i} className="shimmer h-10 rounded-md" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-10 gap-1 sm:gap-1.5">
-            {data.map((day) => (
-              <DayCell key={day.date} day={day} locale={locale} />
-            ))}
+          <div className="grid grid-cols-10 gap-1.5" role="list">
+            {data.map((day) => {
+              // Parse as a local date: `new Date("YYYY-MM-DD")` is UTC and shows the previous day west of GMT.
+              const date = parseLocalDate(day.date);
+              const label = date.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+              const isToday = day.date === todayIso;
+              return (
+                <Tooltip key={day.date} side="top" content={t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label })}>
+                  <div
+                    role="listitem"
+                    tabIndex={0}
+                    aria-label={t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label })}
+                    className={cn(
+                      "flex h-10 flex-col items-center justify-center rounded-md text-center outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+                      day.hasActivity ? "bg-success-muted text-success-muted-foreground" : "bg-muted/60 text-muted-foreground",
+                      isToday && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card"
+                    )}
+                  >
+                    <span className="text-[9px] leading-none opacity-80">
+                      {date.toLocaleDateString(locale, { weekday: "short" }).replace(".", "").slice(0, 3)}
+                    </span>
+                    <span className="text-[13px] font-medium leading-4 tabular-nums">{date.getDate()}</span>
+                  </div>
+                </Tooltip>
+              );
+            })}
           </div>
         )}
+
+        <div className="mt-auto flex items-center gap-3">
+          <Progress value={rate} className="h-1.5 flex-1" indicatorClassName="bg-success" aria-label={t("goals.consistency")} />
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {t("goals.activeDaysValue", { active: activeDays, total: totalDays })} · <span className="font-medium text-foreground">{rate}%</span>
+          </span>
+        </div>
       </CardContent>
     </Card>
   );

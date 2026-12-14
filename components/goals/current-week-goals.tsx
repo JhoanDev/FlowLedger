@@ -1,341 +1,359 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Check, CheckCircle2, Pencil, Plus, Target, Trash2, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { duration, ease } from "@/lib/motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, X, Target, Check, Pencil } from "lucide-react";
+import { Field } from "@/components/ui/field";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SessionTypeToggle } from "@/components/activity/session-type-toggle";
+import { PillsEmpty, SelectablePill } from "@/components/activity/selectable-pill";
+import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalInput, SessionType, Project, Tag } from "@/types";
-import { useTranslation } from "react-i18next";
-
-// ─── Types ──────────────────────────────────────────────────────
 
 interface CurrentWeekGoalsProps {
   goals: WeeklyGoal[] | null;
   projects: Project[];
   tags: Tag[];
   isLoading: boolean;
-  onAdd: (input: WeeklyGoalInput) => void;
-  onEdit: (id: number, data: { targetHours?: number }) => void;
-  onRemove: (id: number) => void;
+  onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
+  onEdit: (id: number, data: { targetHours?: number }) => Promise<void> | void;
+  onRemove: (id: number) => Promise<void> | void;
 }
 
-// ─── Add Goal Form ──────────────────────────────────────────────
+/* ─── Add goal form ─────────────────────────────────────────────── */
 
 function AddGoalForm({
   projects,
   tags,
   onAdd,
+  onClose,
 }: {
   projects: Project[];
   tags: Tag[];
-  onAdd: (input: WeeklyGoalInput) => void;
+  onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
+  onClose: () => void;
 }) {
-  const [isOpen, setIsOpen] = React.useState(false);
+  const { t } = useTranslation();
   const [type, setType] = React.useState<SessionType>("WORK");
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
   const [targetHours, setTargetHours] = React.useState("");
-  const { t } = useTranslation();
+  const [saving, setSaving] = React.useState(false);
+  const hoursId = React.useId();
 
-  const options = type === "WORK"
-    ? projects.map((p) => ({ id: p.id, name: p.name, color: p.color }))
-    : tags.map((t) => ({ id: t.id, name: t.name, color: t.color }));
+  const options = type === "WORK" ? projects : tags;
+  const hours = parseInt(targetHours, 10);
+  const valid = selectedId !== null && !isNaN(hours) && hours > 0 && hours <= 168;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedId === null || !targetHours) return;
-    const hours = parseInt(targetHours, 10);
-    if (isNaN(hours) || hours <= 0) return;
-    onAdd({
-      type,
-      targetHours: hours,
-      projectId: type === "WORK" ? selectedId : null,
-      tagId: type === "STUDY" ? selectedId : null,
-    });
-    setSelectedId(null);
-    setTargetHours("");
-    setIsOpen(false);
+    if (!valid) return;
+    setSaving(true);
+    try {
+      await onAdd({
+        type,
+        targetHours: hours,
+        projectId: type === "WORK" ? selectedId : null,
+        tagId: type === "STUDY" ? selectedId : null,
+      });
+      onClose();
+    } catch {
+      // Keep the form open so the user can retry; the page shows a toast.
+    } finally {
+      setSaving(false);
+    }
   };
 
-  if (!isOpen) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="gap-2"
-        onClick={() => setIsOpen(true)}
-      >
-        <Plus className="h-4 w-4" />
-        {t("goals.addGoal")}
-      </Button>
-    );
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 p-4 rounded-lg border border-border bg-card">
-      {/* Type toggle */}
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => { setType("WORK"); setSelectedId(null); }}
-          className={cn(
-            "flex-1 py-2 text-sm font-medium rounded-md border transition-colors duration-200",
-            type === "WORK"
-              ? "bg-work/10 text-work border-work/30"
-              : "bg-transparent text-muted-foreground border-border hover:bg-accent"
-          )}
-        >
-          {t("session.work")}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setType("STUDY"); setSelectedId(null); }}
-          className={cn(
-            "flex-1 py-2 text-sm font-medium rounded-md border transition-colors duration-200",
-            type === "STUDY"
-              ? "bg-study/10 text-study border-study/30"
-              : "bg-transparent text-muted-foreground border-border hover:bg-accent"
-          )}
-        >
-          {t("session.study")}
-        </button>
-      </div>
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      className={cn("space-y-4 rounded-lg border border-border bg-muted/30 p-4", type === "WORK" ? "theme-work" : "theme-study")}
+    >
+      <SessionTypeToggle
+        value={type}
+        onChange={(v) => {
+          setType(v);
+          setSelectedId(null);
+        }}
+      />
 
-      {/* Reference select (project or tag) */}
-      <div className="flex flex-wrap gap-2">
-        {options.map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => setSelectedId(opt.id)}
-            className={cn(
-              "inline-flex items-center gap-2 px-3 py-1.5 text-sm rounded-md border transition-colors duration-200 max-w-[180px]",
-              selectedId === opt.id
-                ? type === "WORK"
-                  ? "bg-work/10 text-work border-work/30"
-                  : "bg-study/10 text-study border-study/30"
-                : "border-border text-muted-foreground hover:bg-accent"
-            )}
-          >
-            <span
-              className="h-2.5 w-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: opt.color }}
+      <Field label={t(type === "WORK" ? "session.project" : "session.tags")}>
+        {options.length === 0 ? (
+          <PillsEmpty message={t(type === "WORK" ? "session.noProjectsYet" : "session.noTagsYet")} />
+        ) : (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("goals.selectTarget")}>
+            {options.map((opt) => (
+              <SelectablePill
+                key={opt.id}
+                label={opt.name}
+                color={opt.color}
+                selected={selectedId === opt.id}
+                onClick={() => setSelectedId(selectedId === opt.id ? null : opt.id)}
+              />
+            ))}
+          </div>
+        )}
+      </Field>
+
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t("goals.targetHours")} htmlFor={hoursId}>
+          <div className="flex items-center gap-2">
+            <Input
+              id={hoursId}
+              type="number"
+              min={1}
+              max={168}
+              value={targetHours}
+              onChange={(e) => setTargetHours(e.target.value)}
+              placeholder={t("goals.targetPlaceholder")}
+              className="w-24 text-center tabular-nums"
             />
-            <span className="truncate">{opt.name}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Target hours + actions */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="number"
-          min={1}
-          max={168}
-          value={targetHours}
-          onChange={(e) => setTargetHours(e.target.value)}
-          placeholder={t("goals.targetHours")}
-          className="w-24 sm:w-32 h-9 text-xs sm:text-sm"
-        />
-        <span className="text-xs sm:text-sm text-muted-foreground">{t("dashboard.hours")} / {t("goals.days").replace("dias", "semana").replace("days", "week")}</span>
-        <div className="flex-1 min-w-[20px]" />
-        <Button type="submit" size="sm" className="h-9 gap-1.5 sm:gap-2 text-xs sm:text-sm px-2.5 sm:px-3" disabled={selectedId === null || !targetHours}>
-          <Check className="h-4 w-4" />
-          {t("common.add")}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-9"
-          onClick={() => setIsOpen(false)}
-        >
-          <X className="h-4 w-4" />
-        </Button>
+            <span className="text-[13px] text-muted-foreground">{t("goals.hoursPerWeek")}</span>
+          </div>
+        </Field>
+        <div className="ml-auto flex gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" disabled={!valid} loading={saving}>
+            {!saving && <Check className="h-4 w-4" />}
+            {t("goals.createGoal")}
+          </Button>
+        </div>
       </div>
     </form>
   );
 }
 
-// ─── Single Goal Row ────────────────────────────────────────────
+/* ─── Goal row ──────────────────────────────────────────────────── */
 
 function GoalRow({
   goal,
+  color,
   onEdit,
-  onRemove,
+  onRequestRemove,
 }: {
   goal: WeeklyGoal;
-  onEdit: (id: number, data: { targetHours?: number }) => void;
-  onRemove: (id: number) => void;
+  color?: string;
+  onEdit: (id: number, data: { targetHours?: number }) => Promise<void> | void;
+  onRequestRemove: (goal: WeeklyGoal) => void;
 }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
   const [isEditing, setIsEditing] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState(String(goal.targetHours));
-  const { t } = useTranslation();
 
-  const percentage = Math.min(
-    100,
-    Math.round((goal.currentHours / goal.targetHours) * 100)
-  );
+  const pct = goal.targetHours > 0 ? Math.min(100, Math.round((goal.currentHours / goal.targetHours) * 100)) : 0;
   const isComplete = goal.currentHours >= goal.targetHours;
   const isWork = goal.type === "WORK";
+  const remaining = Math.max(0, goal.targetHours - goal.currentHours);
 
-  const handleSave = () => {
+  const save = async () => {
     const hours = parseInt(editTarget, 10);
-    if (!isNaN(hours) && hours > 0 && hours !== goal.targetHours) {
-      onEdit(goal.id, { targetHours: hours });
-    }
+    if (!isNaN(hours) && hours > 0 && hours <= 168 && hours !== goal.targetHours) await onEdit(goal.id, { targetHours: hours });
     setIsEditing(false);
   };
 
+  const iconBtn =
+    "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
-    <div className="group p-4 rounded-lg border border-border hover:border-muted-foreground/20 transition-all duration-200">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 gap-2">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <span
-            className={cn(
-              "h-3 w-3 rounded-full shrink-0",
-              isWork ? "bg-work" : "bg-study"
-            )}
-          />
-          <span className="text-sm font-medium">{goal.label}</span>
-          <Badge variant={isWork ? "work" : "study"}>
-            {isWork ? t("session.work") : t("session.study")}
-          </Badge>
+    <div className="group rounded-lg border border-border p-4 transition-colors duration-150 hover:border-muted-foreground/25">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          <span className="truncate text-sm font-medium">{goal.label}</span>
+          <Badge variant={isWork ? "work" : "study"}>{isWork ? t("session.work") : t("session.study")}</Badge>
           {isComplete && (
-            <Badge variant="default" className="bg-success/10 text-success border-success/30">
-              {t("common.confirm")}
+            <Badge variant="success">
+              <CheckCircle2 aria-hidden />
+              {t("goals.goalMet")}
             </Badge>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          {isEditing ? (
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="number"
-                min={1}
-                max={168}
-                value={editTarget}
-                onChange={(e) => setEditTarget(e.target.value)}
-                className="w-20 h-7 text-xs"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSave();
-                  if (e.key === "Escape") setIsEditing(false);
-                }}
-                autoFocus
-              />
-              <button
-                onClick={handleSave}
-                className="p-1 rounded text-primary hover:bg-primary/10 transition-colors duration-200"
-              >
-                <Check className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => setIsEditing(false)}
-                className="p-1 rounded text-muted-foreground hover:bg-accent transition-colors duration-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : (
-            <>
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {goal.currentHours}/{goal.targetHours}h
-              </span>
-              <span className="text-sm font-medium tabular-nums">
-                {percentage}%
-              </span>
-              <button
-                onClick={() => {
-                  setEditTarget(String(goal.targetHours));
-                  setIsEditing(true);
-                }}
-                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-200 opacity-0 group-hover:opacity-100"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button
-                onClick={() => onRemove(goal.id)}
-                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200 opacity-0 group-hover:opacity-100"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+        {isEditing ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <Input
+              type="number"
+              min={1}
+              max={168}
+              autoFocus
+              value={editTarget}
+              aria-label={t("goals.targetHours")}
+              onChange={(e) => setEditTarget(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") save();
+                if (e.key === "Escape") setIsEditing(false);
+              }}
+              className="h-8 w-16 text-center tabular-nums"
+            />
+            <Button size="icon-sm" variant="subtle" onClick={save} aria-label={t("common.save")}>
+              <Check className="h-4 w-4" />
+            </Button>
+            <Button size="icon-sm" variant="ghost" onClick={() => setIsEditing(false)} aria-label={t("common.cancel")}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+            <button
+              type="button"
+              onClick={() => {
+                setEditTarget(String(goal.targetHours));
+                setIsEditing(true);
+              }}
+              aria-label={`${t("common.edit")}: ${goal.label}`}
+              className={cn(iconBtn, "hover:bg-accent hover:text-foreground")}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onRequestRemove(goal)}
+              aria-label={`${t("goals.deleteGoal")}: ${goal.label}`}
+              className={cn(iconBtn, "hover:bg-destructive-muted hover:text-destructive-muted-foreground")}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       <Progress
-        value={percentage}
-        className="h-2.5"
-        indicatorClassName={cn(
-          isComplete ? "bg-success" : isWork ? "bg-work" : "bg-study"
-        )}
+        value={pct}
+        className="h-2"
+        indicatorClassName={isComplete ? "bg-success" : isWork ? "bg-work" : "bg-study"}
+        aria-label={goal.label}
       />
+
+      <div className="mt-2 flex items-center justify-between text-xs tabular-nums text-muted-foreground">
+        <span>
+          <span className="font-medium text-foreground">{fmt.hours(goal.currentHours)}</span> / {goal.targetHours}h
+          {!isComplete && <span> · {t("goals.remaining", { hours: fmt.hours(remaining) })}</span>}
+        </span>
+        <span className={cn("font-medium", isComplete ? "text-success" : "text-foreground")}>{pct}%</span>
+      </div>
     </div>
   );
 }
 
-// ─── Main Component ─────────────────────────────────────────────
+/* ─── Main ──────────────────────────────────────────────────────── */
 
-export function CurrentWeekGoals({
-  goals,
-  projects,
-  tags,
-  isLoading,
-  onAdd,
-  onEdit,
-  onRemove,
-}: CurrentWeekGoalsProps) {
+export function CurrentWeekGoals({ goals, projects, tags, isLoading, onAdd, onEdit, onRemove }: CurrentWeekGoalsProps) {
   const { t } = useTranslation();
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [toRemove, setToRemove] = React.useState<WeeklyGoal | null>(null);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+
+  const colorOf = (g: WeeklyGoal) =>
+    g.type === "WORK" ? projects.find((p) => p.id === g.projectId)?.color : tags.find((x) => x.id === g.tagId)?.color;
+
   return (
-    <Card className="flex flex-col h-auto lg:h-full">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>
-            <Target className="text-primary" />
-            {t("goals.weeklyGoals")}
-          </CardTitle>
-          <span className="text-[10px] xl:text-xs text-muted-foreground">{t("dashboard.today") || "Current Week"}</span>
-        </div>
+    <Card className="flex h-auto flex-col lg:h-full">
+      <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardTitle>
+          <Target className="text-primary" />
+          {t("goals.weeklyGoals")}
+          <span className="text-xs font-normal text-muted-foreground">· {t("goals.thisWeek")}</span>
+        </CardTitle>
+        {!formOpen && (
+          <Button size="sm" variant="subtle" onClick={() => setFormOpen(true)} className="-my-1.5">
+            <Plus className="h-3.5 w-3.5" />
+            {t("goals.addGoal")}
+          </Button>
+        )}
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col gap-4 min-h-0">
-        {/* Add form */}
-        <AddGoalForm projects={projects} tags={tags} onAdd={onAdd} />
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+        <AnimatePresence initial={false}>
+          {formOpen && (
+            <motion.div
+              key="add-goal"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: duration.base, ease: ease.out }}
+              className="shrink-0 overflow-hidden"
+            >
+              <AddGoalForm projects={projects} tags={tags} onAdd={onAdd} onClose={() => setFormOpen(false)} />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Goals list */}
-        <div className="flex-1 md:overflow-y-auto min-h-0 space-y-3">
+        <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto">
           {isLoading || !goals ? (
             Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="p-4 rounded-lg border border-border space-y-3">
+              <div key={i} className="space-y-3 rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-4 w-20" />
+                  <div className="shimmer h-4 w-40 rounded" />
+                  <div className="shimmer h-4 w-12 rounded" />
                 </div>
-                <Skeleton className="h-2.5 w-full rounded-full" />
+                <div className="shimmer h-2 w-full rounded-full" />
               </div>
             ))
           ) : goals.length === 0 ? (
-            <p className="text-base text-muted-foreground py-8 text-center">
-              {t("goals.noGoals")}
-            </p>
-          ) : (
-            goals.map((goal) => (
-              <GoalRow
-                key={goal.id}
-                goal={goal}
-                onEdit={onEdit}
-                onRemove={onRemove}
+            !formOpen && (
+              <EmptyState
+                icon={Target}
+                title={t("goals.noGoals")}
+                description={t("goals.noGoalsDesc")}
+                action={
+                  <Button size="sm" variant="outline" onClick={() => setFormOpen(true)}>
+                    <Plus className="h-3.5 w-3.5" />
+                    {t("goals.addGoal")}
+                  </Button>
+                }
               />
-            ))
+            )
+          ) : (
+            <AnimatePresence initial={false}>
+              {goals.map((goal) => (
+                <motion.div
+                  key={goal.id}
+                  layout="position"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, transition: { duration: duration.fast } }}
+                  transition={{ duration: duration.base, ease: ease.out }}
+                >
+                  <GoalRow
+                    goal={goal}
+                    color={colorOf(goal)}
+                    onEdit={onEdit}
+                    onRequestRemove={(g) => {
+                      setToRemove(g);
+                      setConfirmOpen(true);
+                    }}
+                  />
+                </motion.div>
+              ))}
+            </AnimatePresence>
           )}
         </div>
       </CardContent>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        tone="destructive"
+        icon={Trash2}
+        title={t("goals.deleteGoal")}
+        description={toRemove && t("goals.deleteGoalDesc", { name: toRemove.label })}
+        confirmLabel={t("common.delete")}
+        onConfirm={async () => {
+          if (toRemove) await onRemove(toRemove.id);
+        }}
+      />
     </Card>
   );
 }
