@@ -287,17 +287,6 @@
   animation: var(--animate-shimmer);
 }
 
-/* Tauri drag region for the custom titlebar */
-@utility drag-region {
-  -webkit-app-region: drag;
-  app-region: drag;
-}
-
-@utility no-drag {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

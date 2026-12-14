@@ -84,7 +84,7 @@ export default function Dashboard() {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="grid auto-rows-max md:auto-rows-auto gap-3 xl:gap-4 h-[calc(100vh-5rem)] md:h-full overflow-y-auto md:overflow-hidden pb-4 md:pb-0 w-full max-w-full grid-cols-1 md:grid-cols-3 md:grid-rows-[1.2fr_1fr]"
+        className="grid auto-rows-max md:auto-rows-auto gap-3 xl:gap-4 h-auto md:h-full md:overflow-hidden w-full max-w-full grid-cols-1 md:grid-cols-3 md:grid-rows-[1.2fr_1fr]"
       >
         {/* Heatmap — 1 column, row 1 */}
         <motion.div variants={itemVariants} className="min-h-0 flex flex-col">

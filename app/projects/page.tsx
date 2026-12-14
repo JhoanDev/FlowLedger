@@ -104,7 +104,7 @@ export default function ProjectsPage() {
 
   return (
     <AppLayout title={t("projects.title")}>
-      <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 h-[calc(100vh-5rem)] lg:h-full overflow-y-auto lg:overflow-hidden pb-4 lg:pb-0 w-full max-w-full">
+      <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 h-auto lg:h-full lg:overflow-hidden w-full max-w-full">
         {/* Management Left Pane (Master) */}
         <div className="flex-none lg:flex-[3] flex flex-col min-w-0 bg-card rounded-xl border border-border emissive-border shrink-0 lg:overflow-hidden h-auto lg:h-full">
           

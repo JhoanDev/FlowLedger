@@ -60,7 +60,7 @@ export default function GoalsPage() {
 
   return (
     <AppLayout title={t("goals.title")}>
-      <div className="flex flex-col gap-4 lg:gap-6 h-[calc(100vh-5rem)] lg:h-full overflow-y-auto lg:overflow-hidden pb-4 lg:pb-0 w-full max-w-full">
+      <div className="flex flex-col gap-4 lg:gap-6 h-auto lg:h-full lg:overflow-hidden w-full max-w-full">
         {/* Row 1 — Streak + Consistency */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 shrink-0">
           <StreakCard data={streakInfo} isLoading={isLoadingStats} />

@@ -240,6 +240,16 @@ const en = {
     toggleTheme: "Toggle Theme",
     hint: "Open command palette",
   },
+  // ─── Shell ───────────────────────────────────────────────────
+  shell: {
+    minimize: "Minimize",
+    maximize: "Maximize",
+    restore: "Restore",
+    close: "Close",
+    collapseSidebar: "Collapse sidebar",
+    expandSidebar: "Expand sidebar",
+    openMenu: "Open menu",
+  },
 } as const;
 
 export type TranslationKeys = typeof en;

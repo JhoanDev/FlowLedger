@@ -2,9 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import {
-  BarChart2,
   BookOpen,
-  Clock,
   Settings,
   LayoutDashboard,
   Target,
@@ -12,23 +10,50 @@ import {
   Flame,
   Command,
   Search,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useCommandPalette } from "@/hooks/use-command-palette";
+import { Tooltip } from "@/components/ui/tooltip";
+import { duration, ease, spring } from "@/lib/motion";
 
-// silence unused imports
-void BarChart2;
-void Clock;
+export const SIDEBAR_WIDTH = 232;
+export const SIDEBAR_COLLAPSED_WIDTH = 64;
+
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+/* Shared row geometry: icons stay at the same x in both states, so only the
+   label fades while the width animates (no horizontal icon jump). */
+const rowClass =
+  "relative flex h-9 w-full items-center gap-3 rounded-md px-[11px] text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring";
+
+function Label({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+  return (
+    <AnimatePresence initial={false}>
+      {!collapsed && (
+        <motion.span
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: duration.base, delay: 0.05 } }}
+          exit={{ opacity: 0, transition: { duration: 0.08 } }}
+          className="relative z-10 truncate whitespace-nowrap"
+        >
+          {children}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
 
 function NavLink({
   href,
   icon: Icon,
   label,
   isActive,
+  collapsed,
   layoutIdPrefix,
   onClick,
 }: {
@@ -36,45 +61,67 @@ function NavLink({
   icon: React.ElementType;
   label: string;
   isActive: boolean;
-  layoutIdPrefix?: string;
+  collapsed: boolean;
+  layoutIdPrefix: string;
   onClick?: () => void;
 }) {
   return (
-    <Link
-      href={href}
-      onClick={onClick}
-      className={cn(
-        "relative flex items-center gap-3.5 px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200 ease-out group",
-        isActive
-          ? "text-primary"
-          : "text-muted-foreground hover:text-foreground"
-      )}
-    >
-      <Icon className={cn(
-        "relative z-10 h-5 w-5 shrink-0 transition-all duration-200",
-        isActive ? "text-primary" : "group-hover:text-foreground group-hover:scale-110"
-      )} />
-      <span className={cn("relative z-10 truncate", isActive && "font-bold")}>{label}</span>
-      {isActive && (
-        <motion.span 
-          layoutId={`sidebar-active-${layoutIdPrefix}`}
-          className="absolute inset-0 bg-primary/10 rounded-lg -z-10"
-          transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
+    <Tooltip content={label} enabled={collapsed}>
+      <Link
+        href={href}
+        onClick={onClick}
+        aria-current={isActive ? "page" : undefined}
+        aria-label={collapsed ? label : undefined}
+        className={cn(
+          rowClass,
+          "group",
+          isActive
+            ? "text-foreground font-medium"
+            : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
+        )}
+      >
+        {isActive && (
+          <motion.span
+            layoutId={`sidebar-active-${layoutIdPrefix}`}
+            className="absolute inset-0 rounded-md bg-accent"
+            transition={spring.snappy}
+          >
+            <span className="absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
+          </motion.span>
+        )}
+        <Icon
+          className={cn(
+            "relative z-10 h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+            isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+          )}
         />
-      )}
-      {!isActive && (
-        <span className="absolute inset-0 bg-transparent group-hover:bg-accent rounded-lg -z-10 transition-colors duration-200" />
-      )}
-    </Link>
+        <Label collapsed={collapsed}>{label}</Label>
+      </Link>
+    </Tooltip>
   );
 }
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+interface SidebarProps {
+  className?: string;
+  /** Collapsed (icon-only) mode. Ignored when `onToggleCollapse` is absent. */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onNavClick?: () => void;
+  layoutIdPrefix?: string;
+}
 
-export function Sidebar({ className, onNavClick, layoutIdPrefix = "desktop" }: { className?: string; onNavClick?: () => void; layoutIdPrefix?: string }) {
+export function Sidebar({
+  className,
+  collapsed = false,
+  onToggleCollapse,
+  onNavClick,
+  layoutIdPrefix = "desktop",
+}: SidebarProps) {
   const pathname = usePathname();
   const { t } = useTranslation();
   const { open: openPalette } = useCommandPalette();
+
+  const isCollapsed = Boolean(onToggleCollapse) && collapsed;
 
   const navItems = [
     { icon: LayoutDashboard, label: t("nav.dashboard"), href: "/" },
@@ -84,55 +131,86 @@ export function Sidebar({ className, onNavClick, layoutIdPrefix = "desktop" }: {
     { icon: BookOpen, label: t("nav.logbook"), href: "/logbook" },
   ];
 
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const toggleLabel = isCollapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar");
+
   return (
-    <aside
+    <motion.aside
+      initial={false}
+      animate={{ width: isCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH }}
+      transition={spring.gentle}
       className={cn(
-        "flex w-[240px] flex-col bg-card border-r border-border shrink-0",
+        "flex h-full flex-col overflow-hidden border-r border-border bg-card shrink-0",
         className
       )}
     >
-      {/* Logo */}
-      <div className="flex h-[72px] items-center gap-3.5 px-7">
+      {/* Brand — doubles as a window drag region in Tauri */}
+      <div data-tauri-drag-region className="flex h-14 shrink-0 items-center gap-3 px-[18px]">
         <img
           src={`${basePath}/flowledger-mark-light.svg`}
-          alt="FlowLedger Logo"
-          width={36}
-          height={36}
-          className="shrink-0 block dark:hidden"
+          alt=""
+          width={28}
+          height={28}
+          className="pointer-events-none block shrink-0 dark:hidden"
         />
         <img
           src={`${basePath}/flowledger-mark-dark.svg`}
-          alt="FlowLedger Logo"
-          width={36}
-          height={36}
-          className="shrink-0 hidden dark:block"
+          alt=""
+          width={28}
+          height={28}
+          className="pointer-events-none hidden shrink-0 dark:block"
         />
-        <span className="text-base font-bold tracking-tight truncate">FlowLedger</span>
+        <AnimatePresence initial={false}>
+          {!isCollapsed && (
+            <motion.span
+              data-tauri-drag-region
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: duration.base, delay: 0.05 } }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
+              className="truncate whitespace-nowrap text-[15px] font-semibold tracking-tight"
+            >
+              FlowLedger
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Command Palette trigger */}
-      <div className="px-4 pb-3">
-        <button
-          onClick={() => { onNavClick?.(); openPalette(); }}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 hover:bg-accent border border-border text-muted-foreground hover:text-foreground text-xs font-medium transition-colors duration-200 cursor-pointer group"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0" />
-          <span className="flex-1 min-w-0 truncate text-left">{t("commandPalette.hint")}...</span>
-          <kbd className="hidden xl:flex items-center gap-0.5 shrink-0 text-[10px] font-mono border border-border/50 rounded px-1 py-0.5 group-hover:border-border transition-colors">
-            <Command className="h-2.5 w-2.5" />K
-          </kbd>
-        </button>
+      {/* Command palette trigger */}
+      <div className="px-3 pb-3">
+        <Tooltip content={`${t("commandPalette.hint")} · Ctrl K`} enabled={isCollapsed}>
+          <button
+            type="button"
+            onClick={() => { onNavClick?.(); openPalette(); }}
+            aria-label={t("commandPalette.hint")}
+            className={cn(
+              "flex h-9 w-full items-center gap-3 rounded-md border border-border bg-background/60 px-[11px] text-xs text-muted-foreground",
+              "transition-colors duration-150 hover:border-muted-foreground/30 hover:text-foreground",
+              "outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            <Search className="h-4 w-4 shrink-0" />
+            <Label collapsed={isCollapsed}>{t("common.search")}</Label>
+            {!isCollapsed && (
+              <kbd className="ml-auto flex shrink-0 items-center gap-0.5 rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                <Command className="h-2.5 w-2.5" />K
+              </kbd>
+            )}
+          </button>
+        </Tooltip>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-4 space-y-1">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-3">
         {navItems.map((item) => (
           <NavLink
             key={item.href}
             href={item.href}
             icon={item.icon}
             label={item.label}
-            isActive={pathname === item.href}
+            isActive={isActive(item.href)}
+            collapsed={isCollapsed}
             layoutIdPrefix={layoutIdPrefix}
             onClick={onNavClick}
           />
@@ -140,16 +218,43 @@ export function Sidebar({ className, onNavClick, layoutIdPrefix = "desktop" }: {
       </nav>
 
       {/* Footer */}
-      <div className="p-4">
+      <div className="space-y-0.5 border-t border-border/60 p-3">
         <NavLink
           href="/settings"
           icon={Settings}
           label={t("nav.settings")}
-          isActive={pathname === "/settings"}
+          isActive={isActive("/settings")}
+          collapsed={isCollapsed}
           layoutIdPrefix={layoutIdPrefix}
           onClick={onNavClick}
         />
+        {onToggleCollapse && (
+          <Tooltip content={`${toggleLabel} · Ctrl B`} enabled={isCollapsed}>
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={toggleLabel}
+              aria-expanded={!isCollapsed}
+              className={cn(rowClass, "text-muted-foreground hover:bg-accent/60 hover:text-foreground")}
+            >
+              <motion.span
+                key={isCollapsed ? "open" : "close"}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: duration.fast, ease: ease.out }}
+                className="relative z-10 shrink-0"
+              >
+                {isCollapsed ? (
+                  <PanelLeftOpen className="h-[18px] w-[18px]" />
+                ) : (
+                  <PanelLeftClose className="h-[18px] w-[18px]" />
+                )}
+              </motion.span>
+              <Label collapsed={isCollapsed}>{t("shell.collapseSidebar")}</Label>
+            </button>
+          </Tooltip>
+        )}
       </div>
-    </aside>
+    </motion.aside>
   );
 }

@@ -1,58 +1,38 @@
 "use client";
 
-import { Sidebar } from "@/components/sidebar";
-import { TopNav } from "@/components/top-nav";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
 interface AppLayoutProps {
   children: React.ReactNode;
   title?: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
+  /** Right-aligned header slot (buttons, filters...). */
+  actions?: React.ReactNode;
+  className?: string;
+  contentClassName?: string;
 }
 
-export function AppLayout({ children, title, subtitle }: AppLayoutProps) {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
-
+/**
+ * Page frame rendered inside the persistent <AppShell>: header + scrollable
+ * content area. Pages may opt into a fixed-height layout at lg by giving
+ * their root `lg:h-full`.
+ */
+export function AppLayout({ children, title, subtitle, actions, className, contentClassName }: AppLayoutProps) {
   return (
-    <div className="flex h-screen w-screen bg-background text-foreground overflow-hidden">
-      {/* Desktop Sidebar */}
-      <div className="hidden lg:block h-full shrink-0">
-        <Sidebar className="h-full" />
-      </div>
-
-      {/* Mobile Sidebar Overlay */}
-      {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-background/80 backdrop-blur-md lg:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
+    <div className={cn("flex h-full min-h-0 flex-col", className)}>
+      {(title || actions) && (
+        <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-2 px-4 pb-4 pt-4 md:px-6 md:pt-5">
+          <div className="min-w-0">
+            {title && <h1 className="truncate text-title text-foreground">{title}</h1>}
+            {subtitle && <p className="mt-1 truncate text-sm text-muted-foreground">{subtitle}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        </header>
       )}
-
-      {/* Mobile Sidebar Panel */}
-      <div className={cn(
-        "fixed inset-y-0 left-0 z-50 w-[280px] transform transition-transform duration-200 ease-in-out lg:hidden min-w-0",
-        isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
-        <Sidebar 
-          className="w-full h-full emissive-border lg:shadow-none" 
-          onNavClick={() => setIsMobileMenuOpen(false)} 
-          layoutIdPrefix="mobile"
-        />
-      </div>
-
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <TopNav 
-          title={title} 
-          subtitle={subtitle} 
-          onMenuClick={() => setIsMobileMenuOpen(true)} 
-        />
-
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 md:p-6 pb-4 w-full min-w-0">
-          {children}
-        </main>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-6 md:pb-6", contentClassName)}>
+        {children}
       </div>
     </div>
   );
 }
-

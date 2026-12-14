@@ -2,52 +2,37 @@
 
 import { cn } from "@/lib/utils";
 import { Menu, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { useTranslation } from "react-i18next";
 
-export function TopNav({
-  className,
-  title = "Overview",
-  subtitle,
-  onMenuClick,
-}: {
-  className?: string;
-  title?: string;
-  subtitle?: string;
-  onMenuClick?: () => void;
-}) {
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+const iconButton =
+  "flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/** Compact top bar for narrow widths (< md), where the sidebar becomes a drawer. */
+export function TopNav({ className, onMenuClick }: { className?: string; onMenuClick?: () => void }) {
   const { open: openPalette } = useCommandPalette();
   const { t } = useTranslation();
 
   return (
     <header
       className={cn(
-        "flex h-14 items-center px-4 bg-background shrink-0 gap-3 border-b border-border lg:hidden",
+        "flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-2 md:hidden",
         className
       )}
     >
-      <Button variant="ghost" size="sm" className="shrink-0 mr-1 -ml-2" onClick={onMenuClick}>
+      <button type="button" className={iconButton} onClick={onMenuClick} aria-label={t("shell.openMenu")}>
         <Menu className="h-5 w-5" />
-      </Button>
-      <div className="flex flex-col flex-1 min-w-0">
-        <h1 className="text-base font-semibold tracking-tight text-foreground truncate">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">{subtitle}</p>
-        )}
+      </button>
+      <div className="flex flex-1 items-center justify-center gap-2 min-w-0">
+        <img src={`${basePath}/flowledger-mark-light.svg`} alt="" width={20} height={20} className="block dark:hidden" />
+        <img src={`${basePath}/flowledger-mark-dark.svg`} alt="" width={20} height={20} className="hidden dark:block" />
+        <span className="truncate text-sm font-semibold tracking-tight">FlowLedger</span>
       </div>
-      {/* Search/Command Palette trigger for mobile */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="shrink-0 -mr-2"
-        onClick={openPalette}
-        aria-label={t("commandPalette.hint")}
-      >
+      <button type="button" className={iconButton} onClick={openPalette} aria-label={t("commandPalette.hint")}>
         <Search className="h-5 w-5" />
-      </Button>
+      </button>
     </header>
   );
 }

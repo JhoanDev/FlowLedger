@@ -4,6 +4,7 @@ import { SettingsProvider } from "@/providers/settings-provider";
 import { I18nProvider } from "@/providers/i18n-provider";
 import { CommandPaletteProvider } from "@/providers/command-palette-provider";
 import { MotionProvider } from "@/providers/motion-provider";
+import { AppShell } from "@/components/layout/app-shell";
 import { GlobalLoader } from "@/components/layout/global-loader";
 import "./globals.css";
 
@@ -37,7 +38,7 @@ export default function RootLayout({
           <SettingsProvider>
             <CommandPaletteProvider>
               <GlobalLoader />
-              {children}
+              <AppShell>{children}</AppShell>
             </CommandPaletteProvider>
           </SettingsProvider>
         </I18nProvider>

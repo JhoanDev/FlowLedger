@@ -143,7 +143,7 @@ export default function SessionPage() {
 
   return (
     <AppLayout title={t("session.title")}>
-      <div className={cn("h-[calc(100vh-5rem)] lg:h-full overflow-y-auto lg:overflow-hidden pb-4 lg:pb-0 flex flex-col gap-4 transition-colors duration-500 w-full max-w-full", themeClass)}>
+      <div className={cn("h-auto lg:h-full lg:overflow-hidden flex flex-col gap-4 transition-colors duration-500 w-full max-w-full", themeClass)}>
         <AnimatePresence mode="wait">
           {sessionState === "IDLE" && (
             <motion.div

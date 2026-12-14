@@ -63,7 +63,7 @@ export default function SettingsPage() {
 
   return (
     <AppLayout title={t("settings.title")} subtitle={t("settings.subtitle")}>
-      <div className="max-w-[1400px] mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-8 pt-4">
+      <div className="max-w-[1400px] mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-8">
         
         {/* Left Column */}
         <div className="space-y-8">

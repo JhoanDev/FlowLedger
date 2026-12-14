@@ -240,6 +240,16 @@ const ptBR = {
     toggleTheme: "Alternar Tema",
     hint: "Abrir paleta de comandos",
   },
+  // ─── Shell ───────────────────────────────────────────────────
+  shell: {
+    minimize: "Minimizar",
+    maximize: "Maximizar",
+    restore: "Restaurar",
+    close: "Fechar",
+    collapseSidebar: "Recolher barra lateral",
+    expandSidebar: "Expandir barra lateral",
+    openMenu: "Abrir menu",
+  },
 } as const;
 
 export default ptBR;
