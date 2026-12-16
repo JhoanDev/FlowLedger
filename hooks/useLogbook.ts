@@ -27,8 +27,12 @@ export function useLogbook() {
   // Picking the month needs isTauri(), which differs between the prerendered
   // HTML and the client: decide after hydration, before the first paint.
   // An "open day X" intent (heatmap, consistency grid...) wins over today.
+  // The consumed intent is kept in a ref: StrictMode runs this effect twice
+  // and the second run must see the same intent, not "no intent".
+  const initialIntent = useRef<ReturnType<typeof consumeIntent<"/logbook">> | undefined>(undefined);
   useLayoutEffect(() => {
-    const intent = consumeIntent("/logbook");
+    if (initialIntent.current === undefined) initialIntent.current = consumeIntent("/logbook");
+    const intent = initialIntent.current;
     setCurrentMonth(intent ? monthOfDay(intent.date) : monthOf(referenceNow()));
     if (intent) setSelectedDate(intent.date);
     setMonthReady(true);

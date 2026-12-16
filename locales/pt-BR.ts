@@ -47,6 +47,7 @@ const ptBR = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
+    openInLogbook: "Abrir no diário",
     openProjects: "Abrir projetos",
     openTags: "Abrir tags",
     openGoals: "Abrir metas",

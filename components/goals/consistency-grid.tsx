@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, parseLocalDate, toLocalISODate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import type { ConsistencyDay } from "@/types";
 
 interface ConsistencyGridProps {
@@ -21,6 +22,7 @@ interface ConsistencyGridProps {
 
 export function ConsistencyGrid({ data, isLoading, error, onRetry }: ConsistencyGridProps) {
   const { t } = useTranslation();
+  const navigate = useAppNavigate();
   const { locale } = useFormatters();
   const now = useNow();
   const todayIso = now ? toLocalISODate(new Date(now)) : "";
@@ -55,24 +57,29 @@ export function ConsistencyGrid({ data, isLoading, error, onRetry }: Consistency
               const date = parseLocalDate(day.date);
               const label = formatDate(date, locale, { weekday: "short", day: "numeric", month: "short" });
               const isToday = day.date === todayIso;
+              const description = t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label });
               return (
-                <Tooltip key={day.date} side="top" content={t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label })}>
-                  <div
-                    role="listitem"
-                    tabIndex={0}
-                    aria-label={t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label })}
-                    className={cn(
-                      "flex h-10 flex-col items-center justify-center rounded-md text-center outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
-                      day.hasActivity ? "bg-success-muted text-success-muted-foreground" : "bg-muted/60 text-muted-foreground",
-                      isToday && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card"
-                    )}
-                  >
-                    <span className="text-[9px] leading-none opacity-80">
-                      {formatDate(date, locale, { weekday: "short" }).replace(".", "").slice(0, 3)}
-                    </span>
-                    <span className="text-[13px] font-medium leading-4 tabular-nums">{date.getDate()}</span>
-                  </div>
-                </Tooltip>
+                <div key={day.date} role="listitem" className="min-w-0">
+                  <Tooltip side="top" content={`${description} · ${t("dashboard.openInLogbook")}`}>
+                    <button
+                      type="button"
+                      onClick={() => navigate({ to: "/logbook", date: day.date })}
+                      aria-label={`${description} · ${t("dashboard.openInLogbook")}`}
+                      className={cn(
+                        "flex h-10 w-full flex-col items-center justify-center rounded-md text-center outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+                        day.hasActivity
+                          ? "bg-success-muted text-success-muted-foreground hover:bg-success-muted/80"
+                          : "bg-muted/60 text-muted-foreground hover:bg-muted",
+                        isToday && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card"
+                      )}
+                    >
+                      <span className="text-[9px] leading-none opacity-80">
+                        {formatDate(date, locale, { weekday: "short" }).replace(".", "").slice(0, 3)}
+                      </span>
+                      <span className="text-[13px] font-medium leading-4 tabular-nums">{date.getDate()}</span>
+                    </button>
+                  </Tooltip>
+                </div>
               );
             })}
           </div>

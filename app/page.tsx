@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { Play, X } from "lucide-react";
+import { BookOpen, Play, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { StudyTagRanking } from "@/components/dashboard/study-tag-ranking";
 import { useAsync } from "@/hooks/use-async";
 import { useNow } from "@/hooks/use-now";
 import { useFormatters } from "@/hooks/use-formatters";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { fadeUp, stagger } from "@/lib/motion";
 import { formatLongDate, parseLocalDate } from "@/lib/format";
 import {
@@ -43,6 +44,7 @@ function useGreeting(now: number) {
 export default function Dashboard() {
   const { t } = useTranslation();
   const router = useRouter();
+  const navigate = useAppNavigate();
   const fmt = useFormatters();
   const now = useNow();
   const subtitle = useGreeting(now);
@@ -157,9 +159,20 @@ export default function Dashboard() {
               onSessionDeleted={handleSessionDeleted}
               action={
                 selectedDate && (
-                  <Button variant="ghost" size="icon-sm" className="-my-1.5" onClick={clearSelection} aria-label={t("dashboard.backToRecent")} title={t("dashboard.backToRecent")}>
-                    <X className="h-4 w-4" />
-                  </Button>
+                  <div className="-my-1.5 flex shrink-0 items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => navigate({ to: "/logbook", date: selectedDate })}
+                      aria-label={t("dashboard.openInLogbook")}
+                      title={t("dashboard.openInLogbook")}
+                    >
+                      <BookOpen className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" onClick={clearSelection} aria-label={t("dashboard.backToRecent")} title={t("dashboard.backToRecent")}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
                 )
               }
             />

@@ -47,6 +47,7 @@ const en = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
+    openInLogbook: "Open in logbook",
     openProjects: "Open projects",
     openTags: "Open tags",
     openGoals: "Open goals",
