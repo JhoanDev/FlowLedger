@@ -286,15 +286,13 @@ pub fn get_heatmap(db: State<'_, DbPool>) -> Result<Vec<HeatmapDay>, String> {
 
 // ─── Distribution Charts ────────────────────────────────────────
 
-#[tauri::command(async)]
-pub fn get_work_distribution(db: State<'_, DbPool>) -> Result<DistributionChart, String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-
+fn work_distribution_inner(conn: &rusqlite::Connection) -> Result<DistributionChart, String> {
     let mut stmt = conn
         .prepare(
             "SELECT COALESCE(p.name, 'No Project') AS label,
                     COALESCE(p.color, '#6b7280') AS color,
-                    SUM(s.duration_seconds) / 3600.0 AS hours
+                    SUM(s.duration_seconds) / 3600.0 AS hours,
+                    s.project_id
              FROM sessions s
              LEFT JOIN projects p ON s.project_id = p.id
              WHERE s.type = 'WORK' AND s.status = 'COMPLETED'
@@ -306,6 +304,7 @@ pub fn get_work_distribution(db: State<'_, DbPool>) -> Result<DistributionChart,
     let rows = stmt
         .query_map([], |row| {
             Ok(DistributionSlice {
+                id: row.get(3)?,
                 label: row.get(0)?,
                 color: row.get(1)?,
                 value: row.get(2)?,
@@ -330,14 +329,18 @@ pub fn get_work_distribution(db: State<'_, DbPool>) -> Result<DistributionChart,
 }
 
 #[tauri::command(async)]
-pub fn get_study_distribution(db: State<'_, DbPool>) -> Result<DistributionChart, String> {
+pub fn get_work_distribution(db: State<'_, DbPool>) -> Result<DistributionChart, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    work_distribution_inner(&conn)
+}
 
+fn study_distribution_inner(conn: &rusqlite::Connection) -> Result<DistributionChart, String> {
     let mut stmt = conn
         .prepare(
             "SELECT t.name AS label,
                     t.color AS color,
-                    SUM(s.duration_seconds) / 3600.0 AS hours
+                    SUM(s.duration_seconds) / 3600.0 AS hours,
+                    t.id
              FROM sessions s
              INNER JOIN session_tags st ON st.session_id = s.id
              INNER JOIN tags t ON t.id = st.tag_id
@@ -350,6 +353,7 @@ pub fn get_study_distribution(db: State<'_, DbPool>) -> Result<DistributionChart
     let rows = stmt
         .query_map([], |row| {
             Ok(DistributionSlice {
+                id: row.get(3)?,
                 label: row.get(0)?,
                 color: row.get(1)?,
                 value: row.get(2)?,
@@ -371,6 +375,12 @@ pub fn get_study_distribution(db: State<'_, DbPool>) -> Result<DistributionChart
         total: (total * 10.0).round() / 10.0,
         slices,
     })
+}
+
+#[tauri::command(async)]
+pub fn get_study_distribution(db: State<'_, DbPool>) -> Result<DistributionChart, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    study_distribution_inner(&conn)
 }
 
 // ─── Top Rated ──────────────────────────────────────────────────
@@ -582,15 +592,13 @@ pub fn get_calendar_days(
 
 // ─── Study Tag Ranking ─────────────────────────────────────────
 
-#[tauri::command(async)]
-pub fn get_study_tag_ranking(db: State<'_, DbPool>) -> Result<Vec<StudyTagRankingItem>, String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-
+fn study_tag_ranking_inner(conn: &rusqlite::Connection) -> Result<Vec<StudyTagRankingItem>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT t.name AS label,
                     t.color AS color,
-                    SUM(s.duration_seconds) / 3600.0 AS hours
+                    SUM(s.duration_seconds) / 3600.0 AS hours,
+                    t.id
              FROM sessions s
              INNER JOIN session_tags st ON st.session_id = s.id
              INNER JOIN tags t ON t.id = st.tag_id
@@ -603,6 +611,7 @@ pub fn get_study_tag_ranking(db: State<'_, DbPool>) -> Result<Vec<StudyTagRankin
     let rows = stmt
         .query_map([], |row| {
             Ok(StudyTagRankingItem {
+                id: row.get(3)?,
                 label: row.get(0)?,
                 hours: {
                     let h: f64 = row.get(2)?;
@@ -618,4 +627,136 @@ pub fn get_study_tag_ranking(db: State<'_, DbPool>) -> Result<Vec<StudyTagRankin
         items.push(row.map_err(|e| format!("Row error: {}", e))?);
     }
     Ok(items)
+}
+
+#[tauri::command(async)]
+pub fn get_study_tag_ranking(db: State<'_, DbPool>) -> Result<Vec<StudyTagRankingItem>, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    study_tag_ranking_inner(&conn)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::migrations;
+    use rusqlite::Connection;
+
+    fn setup() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        conn.execute_batch(migrations::CREATE_TABLES).unwrap();
+        conn
+    }
+
+    fn project(conn: &Connection, name: &str) -> i64 {
+        conn.execute("INSERT INTO projects (name) VALUES (?1)", rusqlite::params![name]).unwrap();
+        conn.last_insert_rowid()
+    }
+
+    fn tag(conn: &Connection, name: &str) -> i64 {
+        conn.execute("INSERT INTO tags (name) VALUES (?1)", rusqlite::params![name]).unwrap();
+        conn.last_insert_rowid()
+    }
+
+    fn session(conn: &Connection, kind: &str, project_id: Option<i64>, tags: &[i64], seconds: i64, status: &str) {
+        conn.execute(
+            "INSERT INTO sessions (type, project_id, timer_mode, status, duration_seconds, started_at)
+             VALUES (?1, ?2, 'PROGRESSIVE', ?3, ?4, '2024-01-01T10:00:00')",
+            rusqlite::params![kind, project_id, status, seconds],
+        )
+        .unwrap();
+        let id = conn.last_insert_rowid();
+        for t in tags {
+            conn.execute("INSERT INTO session_tags (session_id, tag_id) VALUES (?1, ?2)", rusqlite::params![id, t])
+                .unwrap();
+        }
+    }
+
+    // ── RF-D03: Distribuição de trabalho ────────────────────────────────────
+
+    #[test]
+    fn tc_d03_01_banco_vazio_retorna_distribuicao_vazia() {
+        let chart = work_distribution_inner(&setup()).unwrap();
+        assert!(chart.slices.is_empty());
+        assert_eq!(chart.total, 0.0);
+    }
+
+    #[test]
+    fn tc_d03_02_a_05_agrupa_por_projeto_ordena_e_soma() {
+        let conn = setup();
+        let api = project(&conn, "API");
+        let web = project(&conn, "Web");
+        session(&conn, "WORK", Some(api), &[], 3600, "COMPLETED");
+        session(&conn, "WORK", Some(web), &[], 7200, "COMPLETED");
+        session(&conn, "WORK", Some(web), &[], 3600, "COMPLETED");
+        session(&conn, "WORK", None, &[], 1800, "COMPLETED");
+
+        let chart = work_distribution_inner(&conn).unwrap();
+        let labels: Vec<&str> = chart.slices.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(labels, vec!["Web", "API", "No Project"], "ordenado por horas DESC");
+        assert_eq!(chart.slices[0].value, 3.0);
+        assert_eq!(chart.total, 4.5);
+    }
+
+    #[test]
+    fn tc_d03_06_sessoes_study_e_nao_concluidas_ficam_fora() {
+        let conn = setup();
+        let api = project(&conn, "API");
+        let rust = tag(&conn, "Rust");
+        session(&conn, "STUDY", None, &[rust], 3600, "COMPLETED");
+        session(&conn, "WORK", Some(api), &[], 3600, "ACTIVE");
+        session(&conn, "WORK", Some(api), &[], 3600, "CANCELLED");
+        assert!(work_distribution_inner(&conn).unwrap().slices.is_empty());
+    }
+
+    #[test]
+    fn tc_d03_07_slice_traz_id_do_projeto_para_navegacao() {
+        let conn = setup();
+        let api = project(&conn, "API");
+        session(&conn, "WORK", Some(api), &[], 3600, "COMPLETED");
+        session(&conn, "WORK", None, &[], 600, "COMPLETED");
+        let chart = work_distribution_inner(&conn).unwrap();
+        assert_eq!(chart.slices[0].id, Some(api));
+        assert_eq!(chart.slices[1].id, None, "sem projeto não tem destino");
+    }
+
+    // ── RF-D04: Ranking de tags de estudo ───────────────────────────────────
+
+    #[test]
+    fn tc_d04_01_banco_vazio_retorna_lista_vazia() {
+        assert!(study_tag_ranking_inner(&setup()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn tc_d04_02_e_03_ordena_por_horas_com_uma_casa_decimal() {
+        let conn = setup();
+        let rust = tag(&conn, "Rust");
+        let sql = tag(&conn, "SQL");
+        session(&conn, "STUDY", None, &[rust], 1000, "COMPLETED");
+        session(&conn, "STUDY", None, &[sql], 5000, "COMPLETED");
+        let items = study_tag_ranking_inner(&conn).unwrap();
+        assert_eq!(items[0].label, "SQL");
+        assert_eq!(items[0].hours, 1.4, "5000s = 1.388… → 1.4");
+        assert_eq!(items[1].hours, 0.3);
+    }
+
+    #[test]
+    fn tc_d04_04_apenas_study_completed() {
+        let conn = setup();
+        let api = project(&conn, "API");
+        let rust = tag(&conn, "Rust");
+        session(&conn, "WORK", Some(api), &[rust], 3600, "COMPLETED");
+        session(&conn, "STUDY", None, &[rust], 3600, "ACTIVE");
+        assert!(study_tag_ranking_inner(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn tc_d04_05_item_traz_id_da_tag_para_navegacao() {
+        let conn = setup();
+        let rust = tag(&conn, "Rust");
+        session(&conn, "STUDY", None, &[rust], 3600, "COMPLETED");
+        assert_eq!(study_tag_ranking_inner(&conn).unwrap()[0].id, rust);
+        let dist = study_distribution_inner(&conn).unwrap();
+        assert_eq!(dist.slices[0].id, Some(rust));
+    }
 }

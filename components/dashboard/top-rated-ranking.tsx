@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { BookOpen, Briefcase, Star, Trophy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,14 +8,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
-
-export interface TopRatedItem {
-  id: string;
-  name: string;
-  color: string;
-  averageRating: number;
-  totalSessions: number;
-}
+import { useAppNavigate } from "@/hooks/use-app-navigate";
+import type { TopRatedItem } from "@/types";
 
 interface TopRatedRankingProps {
   workItems: TopRatedItem[];
@@ -31,7 +24,12 @@ type Tab = "WORK" | "STUDY";
 
 export function TopRatedRanking({ workItems, studyItems, isLoading, error, onRetry }: TopRatedRankingProps) {
   const [tab, setTab] = React.useState<Tab>("WORK");
-  const router = useRouter();
+  const navigate = useAppNavigate();
+  const open = (item: TopRatedItem) => {
+    if (item.id < 0) return; // "Other" (no project/tag) has nothing to open
+    if (tab === "WORK") navigate({ to: "/projects", tab: "PROJECTS", projectId: item.id });
+    else navigate({ to: "/projects", tab: "TAGS", tagId: item.id });
+  };
   const { t, i18n } = useTranslation();
   const items = tab === "WORK" ? workItems : studyItems;
   const ratingFmt = React.useMemo(
@@ -78,7 +76,8 @@ export function TopRatedRanking({ workItems, studyItems, isLoading, error, onRet
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => router.push("/projects")}
+                  onClick={() => open(item)}
+                  title={t(tab === "WORK" ? "session.openProject" : "session.openTag", { name: item.name })}
                   className={cn(
                     "group flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150",
                     "hover:bg-accent/50 outline-none focus-visible:ring-2 focus-visible:ring-ring"

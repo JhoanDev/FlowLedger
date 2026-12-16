@@ -134,6 +134,8 @@ export interface HeatmapDay {
 }
 
 export interface DistributionSlice {
+  /** Project (WORK) / tag (STUDY) id; null when there is nothing to open. */
+  id: number | null;
   label: string;
   value: number; // hours
   color: string; // hex from project/tag color
@@ -146,7 +148,18 @@ export interface DistributionChart {
   slices: DistributionSlice[];
 }
 
+/** Top-rated project (work) or tag (study). Mirrors the Rust struct. */
+export interface TopRatedItem {
+  /** Project id (work ranking) or tag id (study ranking); -1 for "Other" (mock only). */
+  id: number;
+  name: string;
+  color: string;
+  averageRating: number;
+  totalSessions: number;
+}
+
 export interface StudyTagRankingItem {
+  id: number;
   label: string;
   hours: number; // full session time attributed to this tag (no splitting)
   color: string; // hex from tag color

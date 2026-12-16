@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ease } from "@/lib/motion";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { StudyTagRankingItem } from "@/types";
 
@@ -22,6 +23,7 @@ export function StudyTagRanking({ data, isLoading, error, onRetry }: StudyTagRan
   const { t } = useTranslation();
   const fmt = useFormatters();
   const maxHours = data?.reduce((m, d) => Math.max(m, d.hours), 0) ?? 0;
+  const navigate = useAppNavigate();
 
   return (
     <Card className="flex min-h-[260px] flex-col md:h-full md:min-h-0">
@@ -50,11 +52,17 @@ export function StudyTagRanking({ data, isLoading, error, onRetry }: StudyTagRan
         ) : data.length === 0 ? (
           <EmptyState icon={GraduationCap} title={t("common.empty")} size="sm" className="h-full" />
         ) : (
-          <ul className="space-y-3.5">
+          <ul className="-mx-2 -my-1 space-y-1.5">
             {data.map((item, i) => {
               const pct = maxHours > 0 ? Math.max((item.hours / maxHours) * 100, 3) : 0;
               return (
-                <li key={item.label} className="space-y-1.5">
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ to: "/projects", tab: "TAGS", tagId: item.id })}
+                    title={t("session.openTag", { name: item.label })}
+                    className="block w-full space-y-1.5 rounded-md px-2 py-1 text-left outline-none transition-colors duration-150 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                   <div className="flex items-center justify-between gap-2 text-[13px]">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
@@ -71,6 +79,7 @@ export function StudyTagRanking({ data, isLoading, error, onRetry }: StudyTagRan
                       transition={{ duration: 0.6, delay: i * 0.05, ease: ease.out }}
                     />
                   </div>
+                  </button>
                 </li>
               );
             })}

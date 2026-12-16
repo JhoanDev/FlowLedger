@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { ease } from "@/lib/motion";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { DistributionChart } from "@/types";
 
@@ -30,10 +31,12 @@ function Donut({
   data,
   active,
   onActive,
+  onOpen,
 }: {
   data: DistributionChart;
   active: string | null;
   onActive: (label: string | null) => void;
+  onOpen: (slice: DistributionChart["slices"][number]) => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -75,6 +78,7 @@ function Donut({
               className="cursor-pointer transition-[stroke-width] duration-150"
               onMouseEnter={() => onActive(a.label)}
               onMouseLeave={() => onActive(null)}
+              onClick={() => onOpen(data.slices[i])}
             />
           );
         })}
@@ -95,6 +99,10 @@ export function DistributionChartCard({ data, isLoading, error, onRetry }: Distr
   const { t } = useTranslation();
   const fmt = useFormatters();
   const [active, setActive] = React.useState<string | null>(null);
+  const navigate = useAppNavigate();
+  const openSlice = (slice: DistributionChart["slices"][number]) => {
+    if (slice.id !== null) navigate({ to: "/projects", tab: "PROJECTS", projectId: slice.id });
+  };
 
   return (
     <Card className="flex min-h-[260px] flex-col md:h-full md:min-h-0">
@@ -121,7 +129,7 @@ export function DistributionChartCard({ data, isLoading, error, onRetry }: Distr
           <EmptyState icon={PieChart} title={t("common.empty")} size="sm" className="w-full" />
         ) : (
           <>
-            <Donut data={data} active={active} onActive={setActive} />
+            <Donut data={data} active={active} onActive={setActive} onOpen={openSlice} />
             <ul className="-my-1 max-h-full min-w-0 flex-1 space-y-0.5 self-stretch overflow-y-auto py-1" onMouseLeave={() => setActive(null)}>
               {data.slices.map((slice) => {
                 const pct = data.total > 0 ? Math.round((slice.value / data.total) * 100) : 0;
@@ -130,6 +138,8 @@ export function DistributionChartCard({ data, isLoading, error, onRetry }: Distr
                   <li key={slice.label}>
                     <button
                       type="button"
+                      onClick={() => openSlice(slice)}
+                      title={slice.id !== null ? t("session.openProject", { name: slice.label }) : undefined}
                       onMouseEnter={() => setActive(slice.label)}
                       onFocus={() => setActive(slice.label)}
                       onBlur={() => setActive(null)}

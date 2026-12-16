@@ -25,6 +25,8 @@ pub struct HeatmapDay {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DistributionSlice {
+    /// Project (WORK) or tag (STUDY) id; None for sessions without a project.
+    pub id: Option<i64>,
     pub label: String,
     pub value: f64,
     pub color: String,
@@ -100,6 +102,7 @@ pub struct CalendarDay {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyTagRankingItem {
+    pub id: i64,
     pub label: String,
     pub hours: f64,
     pub color: String,

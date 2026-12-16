@@ -4,6 +4,7 @@ import type {
   HeatmapDay,
   DistributionChart,
   StudyTagRankingItem,
+  TopRatedItem,
 } from "@/types";
 import { mockSessions, mockSessionTags } from "./sessions";
 import { mockProjects } from "./projects";
@@ -220,6 +221,7 @@ export function getMockWorkDistribution(): DistributionChart {
   const slices = Array.from(byProject.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([projectId, seconds]) => ({
+      id: projectId,
       label: getProjectName(projectId) ?? "Other",
       value: secondsToHours(seconds),
       color: getProjectColor(projectId),
@@ -236,7 +238,7 @@ export function getMockWorkDistribution(): DistributionChart {
 export function getMockStudyTagRanking(): StudyTagRankingItem[] {
   const completedSessions = mockSessions.filter((s) => s.status === "COMPLETED");
   const studySessions = completedSessions.filter((s) => s.type === "STUDY");
-  const byTag = new Map<string, { seconds: number; color: string }>();
+  const byTag = new Map<string, { id: number; seconds: number; color: string }>();
 
   for (const s of studySessions) {
     const tags = mockSessionTags
@@ -246,14 +248,15 @@ export function getMockStudyTagRanking(): StudyTagRankingItem[] {
 
     for (const tag of tags) {
       if (!tag) continue;
-      const prev = byTag.get(tag.name) ?? { seconds: 0, color: tag.color };
-      byTag.set(tag.name, { seconds: prev.seconds + s.durationSeconds, color: tag.color });
+      const prev = byTag.get(tag.name) ?? { id: tag.id, seconds: 0, color: tag.color };
+      byTag.set(tag.name, { id: tag.id, seconds: prev.seconds + s.durationSeconds, color: tag.color });
     }
   }
 
   return Array.from(byTag.entries())
     .sort((a, b) => b[1].seconds - a[1].seconds)
-    .map(([label, { seconds, color }]) => ({
+    .map(([label, { id, seconds, color }]) => ({
+      id,
       label,
       hours: secondsToHours(seconds),
       color,
@@ -262,13 +265,7 @@ export function getMockStudyTagRanking(): StudyTagRankingItem[] {
 
 // ─── Top Rated Rankings ─────────────────────────────────────────
 
-export interface TopRatedItem {
-  id: string;
-  name: string;
-  color: string;
-  averageRating: number;
-  totalSessions: number;
-}
+export type { TopRatedItem } from "@/types";
 
 export function getMockTopRatedWork(): TopRatedItem[] {
   const completedSessions = mockSessions.filter((s) => s.status === "COMPLETED" && s.type === "WORK");
@@ -283,7 +280,7 @@ export function getMockTopRatedWork(): TopRatedItem[] {
 
   const items: TopRatedItem[] = Array.from(byProject.entries())
     .map(([projectId, { totalRating, count }]) => ({
-      id: String(projectId ?? "other"),
+      id: projectId ?? -1,
       name: getProjectName(projectId) ?? "Other",
       color: getProjectColor(projectId),
       averageRating: totalRating / count,
@@ -298,7 +295,7 @@ export function getMockTopRatedWork(): TopRatedItem[] {
 export function getMockTopRatedStudy(): TopRatedItem[] {
   const completedSessions = mockSessions.filter((s) => s.status === "COMPLETED" && s.type === "STUDY");
   
-  const byTag = new Map<string, { totalRating: number; count: number; color: string }>();
+  const byTag = new Map<string, { id: number; totalRating: number; count: number; color: string }>();
   for (const s of completedSessions) {
     if (s.rating) {
       const tags = mockSessionTags
@@ -307,21 +304,21 @@ export function getMockTopRatedStudy(): TopRatedItem[] {
         .filter(Boolean);
 
       if (tags.length === 0) {
-         const prev = byTag.get("Other") ?? { totalRating: 0, count: 0, color: "#71717a" };
-         byTag.set("Other", { totalRating: prev.totalRating + s.rating, count: prev.count + 1, color: "#71717a" });
+         const prev = byTag.get("Other") ?? { id: -1, totalRating: 0, count: 0, color: "#71717a" };
+         byTag.set("Other", { id: -1, totalRating: prev.totalRating + s.rating, count: prev.count + 1, color: "#71717a" });
       } else {
          for (const tag of tags) {
            if (!tag) continue;
-           const prev = byTag.get(tag.name) ?? { totalRating: 0, count: 0, color: tag.color };
-           byTag.set(tag.name, { totalRating: prev.totalRating + s.rating, count: prev.count + 1, color: tag.color });
+           const prev = byTag.get(tag.name) ?? { id: tag.id, totalRating: 0, count: 0, color: tag.color };
+           byTag.set(tag.name, { id: tag.id, totalRating: prev.totalRating + s.rating, count: prev.count + 1, color: tag.color });
          }
       }
     }
   }
 
   const items: TopRatedItem[] = Array.from(byTag.entries())
-    .map(([name, { totalRating, count, color }]) => ({
-      id: name,
+    .map(([name, { id, totalRating, count, color }]) => ({
+      id,
       name,
       color,
       averageRating: totalRating / count,
