@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Briefcase, Inbox, MousePointerClick, X } from "lucide-react";
+import { BookOpen, Briefcase, Inbox, MousePointerClick, Play, Target, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { SessionItem, SessionItemSkeleton } from "@/components/sessions/session-item";
 import { duration, ease } from "@/lib/motion";
 import { useFormatters } from "@/hooks/use-formatters";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { getActivitiesByProject, getActivitiesByTag } from "@/services/dashboard";
 import type { ActivityEntry } from "@/types";
 
@@ -34,6 +35,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }: FilteredSessionsViewProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const navigate = useAppNavigate();
   const [activities, setActivities] = React.useState<ActivityEntry[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -84,9 +86,40 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
             {type === "PROJECT" ? t("session.work") : t("session.study")}
           </span>
         </CardTitle>
-        <Button variant="ghost" size="icon-sm" onClick={onClear} aria-label={t("common.clear")} title={t("common.clear")}>
-          <X className="h-4 w-4" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() =>
+              navigate(
+                type === "PROJECT"
+                  ? { to: "/session", panel: "config", type: "WORK", projectId: id }
+                  : { to: "/session", panel: "config", type: "STUDY", tagIds: [id] }
+              )
+            }
+            aria-label={t("projects.startSession")}
+            title={t("projects.startSession")}
+          >
+            <Play className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() =>
+              navigate({
+                to: "/goals",
+                addGoal: type === "PROJECT" ? { type: "WORK", projectId: id } : { type: "STUDY", tagId: id },
+              })
+            }
+            aria-label={t("projects.createGoal")}
+            title={t("projects.createGoal")}
+          >
+            <Target className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon-sm" onClick={onClear} aria-label={t("common.clear")} title={t("common.clear")}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
 
       <dl className="grid shrink-0 grid-cols-3 divide-x divide-border border-y border-border bg-muted/20">

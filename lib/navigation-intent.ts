@@ -23,8 +23,16 @@ export interface SessionPreset {
   cyclesBeforeLongBreak?: number;
 }
 
+/** Pre-fills the "add goal" form on Goals & Streaks. */
+export interface GoalPreset {
+  type: SessionType;
+  projectId?: number | null;
+  tagId?: number | null;
+}
+
 export type NavIntent =
   | ({ to: "/session" } & SessionPreset)
+  | { to: "/goals"; addGoal: GoalPreset }
   | { to: "/projects"; tab: "PROJECTS"; projectId?: number }
   | { to: "/projects"; tab: "TAGS"; tagId?: number }
   | { to: "/logbook"; date: string };

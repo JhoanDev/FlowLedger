@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CheckCircle2, Pencil, Plus, Target, Trash2, X } from "lucide-react";
+import { Check, CheckCircle2, Pencil, Play, Plus, Target, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
@@ -19,6 +19,8 @@ import { SessionTypeToggle } from "@/components/activity/session-type-toggle";
 import { PillsEmpty, PillsError, SelectablePill } from "@/components/activity/selectable-pill";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalInput, SessionType, Project, Tag } from "@/types";
+import type { GoalPreset } from "@/lib/navigation-intent";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 
 interface CurrentWeekGoalsProps {
   goals: WeeklyGoal[] | null;
@@ -29,6 +31,9 @@ interface CurrentWeekGoalsProps {
   onRetry?: () => void;
   /** Loading projects/tags for the add form failed. */
   optionsError?: string | null;
+  /** Opens the add form pre-filled (bump `addPresetKey` to apply again). */
+  addPreset?: GoalPreset | null;
+  addPresetKey?: number;
   onRetryOptions?: () => void;
   onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
   onEdit: (id: number, data: { targetHours?: number }) => Promise<void> | void;
@@ -42,6 +47,7 @@ function AddGoalForm({
   tags,
   optionsError,
   onRetryOptions,
+  preset,
   onAdd,
   onClose,
 }: {
@@ -49,12 +55,15 @@ function AddGoalForm({
   tags: Tag[];
   optionsError?: string | null;
   onRetryOptions?: () => void;
+  preset?: GoalPreset | null;
   onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [type, setType] = React.useState<SessionType>("WORK");
-  const [selectedId, setSelectedId] = React.useState<number | null>(null);
+  const [type, setType] = React.useState<SessionType>(preset?.type ?? "WORK");
+  const [selectedId, setSelectedId] = React.useState<number | null>(
+    (preset?.type === "STUDY" ? preset.tagId : preset?.projectId) ?? null
+  );
   const [targetHours, setTargetHours] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const hoursId = React.useId();
@@ -161,6 +170,7 @@ function GoalRow({
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const navigate = useAppNavigate();
   const [isEditing, setIsEditing] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState(String(goal.targetHours));
 
@@ -220,6 +230,23 @@ function GoalRow({
           <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
             <button
               type="button"
+              onClick={() =>
+                navigate({
+                  to: "/session",
+                  panel: "config",
+                  type: goal.type,
+                  projectId: goal.type === "WORK" ? goal.projectId : null,
+                  tagIds: goal.type === "STUDY" && goal.tagId !== null ? [goal.tagId] : [],
+                })
+              }
+              aria-label={`${t("goals.startSession")}: ${goal.label}`}
+              title={t("goals.startSession")}
+              className={cn(iconBtn, "hover:bg-accent hover:text-foreground")}
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setEditTarget(String(goal.targetHours));
                 setIsEditing(true);
@@ -270,12 +297,20 @@ export function CurrentWeekGoals({
   onRetry,
   optionsError,
   onRetryOptions,
+  addPreset,
+  addPresetKey = 0,
   onAdd,
   onEdit,
   onRemove,
 }: CurrentWeekGoalsProps) {
   const { t } = useTranslation();
   const [formOpen, setFormOpen] = React.useState(false);
+  // A new "create goal" intent opens the form (pre-filled via addPreset).
+  const [seenPresetKey, setSeenPresetKey] = React.useState(addPresetKey);
+  if (addPresetKey !== seenPresetKey) {
+    setSeenPresetKey(addPresetKey);
+    setFormOpen(true);
+  }
   const [toRemove, setToRemove] = React.useState<WeeklyGoal | null>(null);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
@@ -310,6 +345,8 @@ export function CurrentWeekGoals({
               className="shrink-0 overflow-hidden"
             >
               <AddGoalForm
+                key={addPresetKey}
+                preset={addPreset}
                 projects={projects}
                 tags={tags}
                 optionsError={optionsError}

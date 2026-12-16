@@ -191,6 +191,8 @@ const ptBR = {
 
   // ─── Projects & Tags ─────────────────────────────────────────
   projects: {
+    startSession: "Iniciar uma sessão",
+    createGoal: "Criar uma meta semanal",
     title: "Projetos & Tags",
     registry: "Registro",
     projects: "Projetos",
@@ -233,6 +235,7 @@ const ptBR = {
 
   // ─── Goals & Streaks ─────────────────────────────────────────
   goals: {
+    startSession: "Iniciar sessão para esta meta",
     title: "Metas & Sequências",
     weeklyGoals: "Metas Semanais",
     addGoal: "Adicionar Meta",

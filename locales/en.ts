@@ -191,6 +191,8 @@ const en = {
 
   // ─── Projects & Tags ─────────────────────────────────────────
   projects: {
+    startSession: "Start a session",
+    createGoal: "Create a weekly goal",
     title: "Projects & Tags",
     registry: "Registry",
     projects: "Projects",
@@ -233,6 +235,7 @@ const en = {
 
   // ─── Goals & Streaks ─────────────────────────────────────────
   goals: {
+    startSession: "Start a session for this goal",
     title: "Goals & Streaks",
     weeklyGoals: "Weekly Goals",
     addGoal: "Add Goal",

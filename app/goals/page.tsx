@@ -16,6 +16,7 @@ import { useAsync } from "@/hooks/use-async";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import type { WeeklyGoalInput } from "@/types";
+import { useIntent, type GoalPreset } from "@/lib/navigation-intent";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/providers/toast-provider";
 
@@ -44,6 +45,14 @@ export default function GoalsPage() {
     error: statsError,
     refreshStats,
   } = useStats();
+
+  // "Create goal for project/tag X" from Projects & Tags.
+  const [addPreset, setAddPreset] = React.useState<GoalPreset | null>(null);
+  const [addPresetKey, setAddPresetKey] = React.useState(0);
+  useIntent("/goals", (intent) => {
+    setAddPreset(intent.addGoal);
+    setAddPresetKey((k) => k + 1);
+  });
 
   const projectsQuery = useAsync(getProjects);
   const tagsQuery = useAsync(getTags);
@@ -107,6 +116,8 @@ export default function GoalsPage() {
               isLoading={isLoadingGoals}
               error={goalsError}
               onRetry={refreshGoals}
+              addPreset={addPreset}
+              addPresetKey={addPresetKey}
               optionsError={projectsQuery.error ?? tagsQuery.error}
               onRetryOptions={() => {
                 if (projectsQuery.error) projectsQuery.refetch();
