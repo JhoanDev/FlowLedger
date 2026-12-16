@@ -148,7 +148,7 @@ fn delete_session_inner(conn: &rusqlite::Connection, session_id: i64) -> Result<
 
 // ─── Tauri Commands (thin wrappers) ──────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_session(
     db: State<'_, DbPool>,
     session: crate::models::session::SaveSessionInput,
@@ -157,7 +157,7 @@ pub fn save_session(
     insert_session_inner(&conn, &session)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_session_review(
     db: State<'_, DbPool>,
     session_id: i64,
@@ -168,7 +168,7 @@ pub fn save_session_review(
     update_session_review_inner(&conn, session_id, rating, &notes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_session(
     db: State<'_, DbPool>,
     session_id: i64,
@@ -232,7 +232,7 @@ pub fn get_session(
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_manual_session(
     db: State<'_, DbPool>,
     session: crate::models::session::SaveSessionInput,
@@ -242,7 +242,7 @@ pub fn save_manual_session(
     insert_manual_session_inner(&conn, &session, &tag_ids)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_today_stats(db: State<'_, DbPool>) -> Result<TodayStats, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -268,7 +268,7 @@ pub fn get_today_stats(db: State<'_, DbPool>) -> Result<TodayStats, String> {
     .map_err(|e| format!("Query error: {}", e))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_session(db: State<'_, DbPool>, session_id: i64) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     delete_session_inner(&conn, session_id)

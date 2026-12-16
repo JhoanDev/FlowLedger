@@ -28,7 +28,7 @@ fn insert_session(conn: &Connection, input: SaveSessionInput) -> Result<Session,
 }
 
 // Command — wrapper fino, não testado diretamente
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_session(db: State<'_, DbPool>, session: SaveSessionInput) -> Result<Session, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {e}"))?;
     insert_session(&conn, session)

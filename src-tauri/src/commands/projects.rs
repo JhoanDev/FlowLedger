@@ -106,13 +106,13 @@ fn archive_project_inner(conn: &Connection, id: i64) -> Result<(), String> {
 
 // ─── Tauri commands ──────────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_projects(db: State<'_, DbPool>) -> Result<Vec<Project>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     get_projects_inner(&conn)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_project(
     db: State<'_, DbPool>,
     name: String,
@@ -123,7 +123,7 @@ pub fn create_project(
     create_project_inner(&conn, name, color)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_project(
     db: State<'_, DbPool>,
     id: i64,
@@ -134,13 +134,13 @@ pub fn update_project(
     update_project_inner(&conn, id, name, color)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_project(db: State<'_, DbPool>, id: i64) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     delete_project_inner(&conn, id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn archive_project(db: State<'_, DbPool>, id: i64) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     archive_project_inner(&conn, id)

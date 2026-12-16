@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { parseLocalDate, toLocalISODate } from "@/lib/format";
+import { formatDate, parseLocalDate, toLocalISODate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
 import type { ConsistencyDay } from "@/types";
@@ -48,7 +48,7 @@ export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
             {data.map((day) => {
               // Parse as a local date: `new Date("YYYY-MM-DD")` is UTC and shows the previous day west of GMT.
               const date = parseLocalDate(day.date);
-              const label = date.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+              const label = formatDate(date, locale, { weekday: "short", day: "numeric", month: "short" });
               const isToday = day.date === todayIso;
               return (
                 <Tooltip key={day.date} side="top" content={t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label })}>
@@ -63,7 +63,7 @@ export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
                     )}
                   >
                     <span className="text-[9px] leading-none opacity-80">
-                      {date.toLocaleDateString(locale, { weekday: "short" }).replace(".", "").slice(0, 3)}
+                      {formatDate(date, locale, { weekday: "short" }).replace(".", "").slice(0, 3)}
                     </span>
                     <span className="text-[13px] font-medium leading-4 tabular-nums">{date.getDate()}</span>
                   </div>

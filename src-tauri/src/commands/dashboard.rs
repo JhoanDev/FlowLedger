@@ -7,7 +7,8 @@ fn fetch_tags_for_session(
     conn: &rusqlite::Connection,
     session_id: i64,
 ) -> Vec<ActivityEntryTag> {
-    let mut stmt = match conn.prepare(
+    // Runs once per session row: the cached statement skips re-parsing the SQL.
+    let mut stmt = match conn.prepare_cached(
         "SELECT t.name, t.color
          FROM tags t
          INNER JOIN session_tags st ON st.tag_id = t.id
@@ -88,13 +89,13 @@ fn query_activities(
     Ok(entries)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_recent_activities(db: State<'_, DbPool>) -> Result<Vec<ActivityEntry>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     query_activities(&conn, "", &[], Some(20))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_activities_by_date(
     db: State<'_, DbPool>,
     date: String,
@@ -108,7 +109,7 @@ pub fn get_activities_by_date(
     )
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_activities_by_project(
     db: State<'_, DbPool>,
     project_id: i64,
@@ -122,7 +123,7 @@ pub fn get_activities_by_project(
     )
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_activities_by_tag(
     db: State<'_, DbPool>,
     tag_id: i64,
@@ -134,4 +135,89 @@ pub fn get_activities_by_tag(
         &[&tag_id as &dyn rusqlite::types::ToSql],
         None,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::migrations;
+    use rusqlite::Connection;
+
+    fn setup() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        conn.execute_batch(migrations::CREATE_TABLES).unwrap();
+        conn
+    }
+
+    fn insert_tag(conn: &Connection, name: &str) -> i64 {
+        conn.execute(
+            "INSERT INTO tags (name, color) VALUES (?1, '#a78bfa')",
+            rusqlite::params![name],
+        )
+        .unwrap();
+        conn.last_insert_rowid()
+    }
+
+    fn insert_session(conn: &Connection, started_at: &str, tag_ids: &[i64]) -> i64 {
+        conn.execute(
+            "INSERT INTO sessions (type, timer_mode, status, duration_seconds, started_at)
+             VALUES ('STUDY', 'PROGRESSIVE', 'COMPLETED', 600, ?1)",
+            rusqlite::params![started_at],
+        )
+        .unwrap();
+        let id = conn.last_insert_rowid();
+        for tag_id in tag_ids {
+            conn.execute(
+                "INSERT INTO session_tags (session_id, tag_id) VALUES (?1, ?2)",
+                rusqlite::params![id, tag_id],
+            )
+            .unwrap();
+        }
+        id
+    }
+
+    fn tag_names(entry: &ActivityEntry) -> Vec<String> {
+        let mut names: Vec<String> = entry.tags.iter().map(|t| t.name.clone()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn tags_are_resolved_per_session_with_cached_statement() {
+        let conn = setup();
+        let rust = insert_tag(&conn, "Rust");
+        let sql = insert_tag(&conn, "SQL");
+        let a = insert_session(&conn, "2024-01-03T10:00:00", &[rust, sql]);
+        let b = insert_session(&conn, "2024-01-02T10:00:00", &[]);
+        let c = insert_session(&conn, "2024-01-01T10:00:00", &[sql]);
+
+        let entries = query_activities(&conn, "", &[], None).unwrap();
+
+        assert_eq!(entries.iter().map(|e| e.id).collect::<Vec<_>>(), vec![a, b, c]);
+        assert_eq!(tag_names(&entries[0]), vec!["Rust", "SQL"]);
+        assert!(entries[1].tags.is_empty());
+        assert_eq!(tag_names(&entries[2]), vec!["SQL"]);
+    }
+
+    #[test]
+    fn limit_and_tag_filter_are_applied() {
+        let conn = setup();
+        let rust = insert_tag(&conn, "Rust");
+        insert_session(&conn, "2024-01-03T10:00:00", &[rust]);
+        insert_session(&conn, "2024-01-02T10:00:00", &[]);
+        insert_session(&conn, "2024-01-01T10:00:00", &[rust]);
+
+        assert_eq!(query_activities(&conn, "", &[], Some(2)).unwrap().len(), 2);
+
+        let by_tag = query_activities(
+            &conn,
+            "AND s.id IN (SELECT session_id FROM session_tags WHERE tag_id = ?1)",
+            &[&rust as &dyn rusqlite::types::ToSql],
+            None,
+        )
+        .unwrap();
+        assert_eq!(by_tag.len(), 2);
+        assert!(by_tag.iter().all(|e| tag_names(e) == vec!["Rust"]));
+    }
 }

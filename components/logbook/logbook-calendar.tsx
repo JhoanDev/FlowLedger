@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { formatDuration, parseLocalDate, toLocalISODate } from "@/lib/format";
+import { formatDate, formatDuration, parseLocalDate, toLocalISODate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
 import type { CalendarDay } from "@/services/logbookService";
@@ -46,7 +46,7 @@ export function LogbookCalendar({
   const todayIso = now ? toLocalISODate(new Date(now)) : "";
 
   // currentMonth is the first day of the month at UTC midnight.
-  const monthLabel = new Date(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth(), 1, 12).toLocaleDateString(fmt.locale, {
+  const monthLabel = formatDate(new Date(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth(), 1, 12), fmt.locale, {
     month: "long",
     year: "numeric",
   });
@@ -54,7 +54,7 @@ export function LogbookCalendar({
   const startPad = currentMonth.getUTCDay();
 
   const weekdays = Array.from({ length: 7 }, (_, i) =>
-    new Date(2021, 0, 3 + i, 12).toLocaleDateString(fmt.locale, { weekday: "short" }).replace(".", "")
+    formatDate(new Date(2021, 0, 3 + i, 12), fmt.locale, { weekday: "short" }).replace(".", "")
   );
 
   const maxSeconds = Math.max(...days.map((d) => d.totalSeconds || 0), 1);
@@ -115,7 +115,7 @@ export function LogbookCalendar({
                 const selected = day.date === selectedDate;
                 const isToday = day.date === todayIso;
                 const pct = day.hasActivity ? Math.round(((day.totalSeconds || 0) / maxSeconds) * 100) : 0;
-                const dateLabel = parseLocalDate(day.date).toLocaleDateString(fmt.locale, { weekday: "long", day: "numeric", month: "long" });
+                const dateLabel = formatDate(parseLocalDate(day.date), fmt.locale, { weekday: "long", day: "numeric", month: "long" });
 
                 return (
                   <button

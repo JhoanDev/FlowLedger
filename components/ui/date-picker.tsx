@@ -6,7 +6,7 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-reac
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { popover } from "@/lib/motion";
-import { parseLocalDate, resolveLocale, toLocalISODate } from "@/lib/format";
+import { formatDate, parseLocalDate, resolveLocale, toLocalISODate } from "@/lib/format";
 import { useSettings } from "@/providers/settings-provider";
 
 interface DatePickerProps {
@@ -51,11 +51,11 @@ export function DatePicker({ value, onChange, className }: DatePickerProps) {
     };
   }, [isOpen]);
 
-  const monthLabel = capitalize(new Date(year, month, 1).toLocaleDateString(locale, { month: "long", year: "numeric" }));
+  const monthLabel = capitalize(formatDate(new Date(year, month, 1), locale, { month: "long", year: "numeric" }));
   const dayNames = React.useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) =>
-        capitalize(new Date(2024, 0, 7 + i).toLocaleDateString(locale, { weekday: "short" }).replace(/\./g, "").slice(0, 2))
+        capitalize(formatDate(new Date(2024, 0, 7 + i), locale, { weekday: "short" }).replace(/\./g, "").slice(0, 2))
       ),
     [locale]
   );
@@ -177,7 +177,7 @@ export function DatePicker({ value, onChange, className }: DatePickerProps) {
                     type="button"
                     onClick={() => select(date)}
                     aria-pressed={selected}
-                    aria-label={date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                    aria-label={formatDate(date, locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                     className={cn(
                       "flex h-8 w-full items-center justify-center rounded-md text-[13px] tabular-nums transition-colors duration-150",
                       "outline-none focus-visible:ring-2 focus-visible:ring-ring",

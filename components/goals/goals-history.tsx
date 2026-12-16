@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
-import { parseLocalDate, type AppLocale } from "@/lib/format";
+import { formatDate, parseLocalDate, type AppLocale } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalSummary } from "@/types";
 
@@ -45,7 +45,7 @@ function SummaryStats({ summary }: { summary: WeeklyGoalSummary }) {
 function weekLabel(weekStart: string, locale: AppLocale): string {
   const start = parseLocalDate(weekStart);
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
-  const f = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  const f = (d: Date) => formatDate(d, locale, { day: "numeric", month: "short" });
   return `${f(start)} – ${f(end)}`;
 }
 

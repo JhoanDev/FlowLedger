@@ -12,7 +12,7 @@ fn read_setting(conn: &rusqlite::Connection, key: &str, default: &str) -> String
     .unwrap_or_else(|_| default.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_settings(db: State<'_, DbPool>) -> Result<AppSettings, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -25,7 +25,7 @@ pub fn get_settings(db: State<'_, DbPool>) -> Result<AppSettings, String> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_settings(
     db: State<'_, DbPool>,
     settings: serde_json::Value,
@@ -65,16 +65,16 @@ pub fn update_settings(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_data_vault(app: tauri::AppHandle, db: State<'_, DbPool>, path: String) -> Result<bool, String> {
     use std::fs;
 
-    // Flush WAL to the main database file to avoid exporting incomplete data
-    {
-        let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-        conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
-            .map_err(|e| format!("Checkpoint error: {}", e))?;
-    }
+    // Flush WAL to the main database file to avoid exporting incomplete data.
+    // The lock is held through the copy: commands run concurrently (async),
+    // so a write must not land between the checkpoint and the copy.
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+        .map_err(|e| format!("Checkpoint error: {}", e))?;
 
     let data_dir = app
         .path()
@@ -87,12 +87,14 @@ pub fn export_data_vault(app: tauri::AppHandle, db: State<'_, DbPool>, path: Str
     }
 
     fs::copy(&db_path, &path).map_err(|e| format!("Export error: {}", e))?;
+    drop(conn);
     Ok(true)
 }
 
+// Kept on the main thread (blocking): it is rare and ends in an app restart.
 #[allow(unreachable_code)]
 #[tauri::command]
-pub fn import_data_vault(app: tauri::AppHandle, path: String) -> Result<bool, String> {
+pub fn import_data_vault(app: tauri::AppHandle, db: State<'_, DbPool>, path: String) -> Result<bool, String> {
     use std::fs;
 
     let data_dir = app
@@ -101,12 +103,17 @@ pub fn import_data_vault(app: tauri::AppHandle, path: String) -> Result<bool, St
         .map_err(|e| format!("Path error: {}", e))?;
     let db_path = data_dir.join(DB_FILE);
 
+    // Hold the lock while the file is swapped so no async command reads a
+    // half-copied database.
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+
     // Remove WAL files so they don't corrupt the new DB
     let _ = fs::remove_file(data_dir.join(format!("{}-wal", DB_FILE)));
     let _ = fs::remove_file(data_dir.join(format!("{}-shm", DB_FILE)));
 
     fs::copy(&path, &db_path).map_err(|e| format!("Import error: {}", e))?;
-    
+    drop(conn);
+
     // In development (debug), app.restart() kills the Next.js server causing "Connection refused".
     #[cfg(not(debug_assertions))]
     app.restart();
@@ -114,7 +121,7 @@ pub fn import_data_vault(app: tauri::AppHandle, path: String) -> Result<bool, St
     Ok(true)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn wipe_all_data(db: State<'_, DbPool>) -> Result<bool, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 

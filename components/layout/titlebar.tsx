@@ -30,9 +30,35 @@ export function Titlebar({ className, children }: { className?: string; children
         if (cancelled) return;
         setWin(w);
         setIsMaximized(await w.isMaximized());
-        unlisten = await w.onResized(async () => {
-          setIsMaximized(await w.isMaximized());
+
+        // Resize fires many events per second while dragging: keep at most one
+        // isMaximized() IPC in flight, plus one trailing check for the final size.
+        let inFlight = false;
+        let pending = false;
+        const sync = async () => {
+          if (inFlight) {
+            pending = true;
+            return;
+          }
+          inFlight = true;
+          try {
+            do {
+              pending = false;
+              const maximized = await w.isMaximized();
+              if (!cancelled) setIsMaximized(maximized);
+            } while (pending && !cancelled);
+          } catch (err) {
+            console.error("[Titlebar] isMaximized failed:", err);
+          } finally {
+            inFlight = false;
+          }
+        };
+        const off = await w.onResized(() => {
+          void sync();
         });
+        // Unmounted while subscribing: release the listener right away.
+        if (cancelled) off();
+        else unlisten = off;
       })
       .catch((err) => console.error("[Titlebar] window API unavailable:", err));
 

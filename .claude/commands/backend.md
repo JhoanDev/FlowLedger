@@ -19,6 +19,12 @@ src-tauri/src/
 
 - **Zero panics:** Todo `#[tauri::command]` retorna `Result<T, String>`.
   Nunca use `.unwrap()` ou `.expect()`. Use `?` ou `.map_err()`.
+- **Fora da thread principal:** Commands que acessam o banco ou disco usam
+  `#[tauri::command(async)]`. Sem isso o Tauri executa o command na thread
+  principal da janela e cada query congela a UI (animações, cliques). Só
+  `ping` e `import_data_vault` (raro, termina em restart) ficam síncronos.
+- **Queries por linha (N+1):** Helpers chamados uma vez por linha usam
+  `conn.prepare_cached(...)` em vez de `prepare(...)`.
 - **Serde camelCase:** Toda struct IPC usa `#[serde(rename_all = "camelCase")]`.
   Campos reservados como `type` devem ser renomeados:
   `#[serde(rename = "type")] pub session_type: String`.

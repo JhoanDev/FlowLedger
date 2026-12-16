@@ -98,13 +98,13 @@ fn delete_tag_inner(conn: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_tags(db: State<'_, DbPool>) -> Result<Vec<Tag>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     get_tags_inner(&conn)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_tag(
     db: State<'_, DbPool>,
     name: String,
@@ -114,7 +114,7 @@ pub fn create_tag(
     create_tag_inner(&conn, name, color)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_tag(
     db: State<'_, DbPool>,
     id: i64,
@@ -125,7 +125,7 @@ pub fn update_tag(
     update_tag_inner(&conn, id, name, color)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_tag(db: State<'_, DbPool>, id: i64) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     delete_tag_inner(&conn, id)

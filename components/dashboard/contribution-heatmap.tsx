@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { duration as motionDuration, ease } from "@/lib/motion";
-import { formatDuration, formatHours, parseLocalDate, toLocalISODate, type AppLocale } from "@/lib/format";
+import { formatDate, formatDuration, formatHours, parseLocalDate, toLocalISODate, type AppLocale } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
 import type { HeatmapDay } from "@/types";
@@ -66,7 +66,7 @@ function monthLabels(columns: Cell[][], locale: AppLocale) {
     const month = parseLocalDate(col[0].date).getMonth();
     if (month !== lastMonth) {
       if (labels.length && c - labels[labels.length - 1].col < 3) labels.pop();
-      labels.push({ col: c, label: parseLocalDate(col[0].date).toLocaleDateString(locale, { month: "short" }) });
+      labels.push({ col: c, label: formatDate(parseLocalDate(col[0].date), locale, { month: "short" }) });
       lastMonth = month;
     }
   });
@@ -101,20 +101,26 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
     return { sessions, hours: formatHours(seconds / 3600, fmt.locale) };
   }, [columns, fmt.locale]);
 
-  const describe = (cell: Cell) => {
-    const date = parseLocalDate(cell.date).toLocaleDateString(fmt.locale, { weekday: "short", day: "numeric", month: "short" });
-    if (!cell.day || cell.day.sessionCount === 0) return t("dashboard.cellEmpty", { date });
-    return t("dashboard.cellLabel", {
-      date,
-      count: cell.day.sessionCount,
-      duration: formatDuration(cell.day.totalSeconds),
-    });
-  };
+  // One label per cell, computed when data/locale change (not on every hover).
+  const labels = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const col of columns) for (const cell of col) {
+      const date = formatDate(parseLocalDate(cell.date), fmt.locale, { weekday: "short", day: "numeric", month: "short" });
+      map.set(
+        cell.date,
+        !cell.day || cell.day.sessionCount === 0
+          ? t("dashboard.cellEmpty", { date })
+          : t("dashboard.cellLabel", { date, count: cell.day.sessionCount, duration: formatDuration(cell.day.totalSeconds) })
+      );
+    }
+    return map;
+  }, [columns, fmt.locale, t]);
 
-  const showTip = (e: React.SyntheticEvent<HTMLElement>, cell: Cell) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setHover({ text: describe(cell), x: r.left + r.width / 2, y: r.top });
-  };
+  const showTip = React.useCallback((el: HTMLElement, text: string) => {
+    const r = el.getBoundingClientRect();
+    setHover({ text, x: r.left + r.width / 2, y: r.top });
+  }, []);
+  const hideTip = React.useCallback(() => setHover(null), []);
 
   return (
     <Card className="flex flex-col md:h-full md:min-h-0">
@@ -134,61 +140,16 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
         {!ready ? (
           <Skeleton className="aspect-[26/8] w-full rounded-md" />
         ) : (
-          <div
-            className="grid gap-[3px]"
-            style={{ gridTemplateColumns: `auto repeat(${WEEKS}, minmax(0, 1fr))` }}
-            onMouseLeave={() => setHover(null)}
-          >
-            {/* Month row */}
-            <span />
-            {Array.from({ length: WEEKS }, (_, c) => {
-              const m = months.find((x) => x.col === c);
-              return (
-                <span key={`m-${c}`} className="relative h-4">
-                  {m && (
-                    <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] leading-4 text-muted-foreground">
-                      {m.label.replace(".", "")}
-                    </span>
-                  )}
-                </span>
-              );
-            })}
-
-            {/* Day rows */}
-            {weekdays.map((label, r) => (
-              <React.Fragment key={`r-${r}`}>
-                <span className="flex items-center pr-1.5 text-[10px] leading-none text-muted-foreground">{label}</span>
-                {columns.map((col, c) => {
-                  const cell = col[r];
-                  if (cell.isFuture) return <span key={`${c}-${r}`} aria-hidden />;
-                  const level = cell.day?.intensity ?? 0;
-                  const active = !!cell.day && cell.day.sessionCount > 0;
-                  const selected = cell.date === selectedDate;
-                  const base = cn(
-                    "aspect-square w-full rounded-[3px] transition-[box-shadow,transform] duration-150",
-                    intensityClasses[level],
-                    cell.isToday && !selected && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card",
-                    selected && "ring-2 ring-primary ring-offset-1 ring-offset-card"
-                  );
-                  return active ? (
-                    <button
-                      key={`${c}-${r}`}
-                      type="button"
-                      aria-label={describe(cell)}
-                      aria-pressed={selected}
-                      onClick={() => onSelectDate?.(cell.date)}
-                      onMouseEnter={(e) => showTip(e, cell)}
-                      onFocus={(e) => showTip(e, cell)}
-                      onBlur={() => setHover(null)}
-                      className={cn(base, "cursor-pointer hover:scale-110 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
-                    />
-                  ) : (
-                    <span key={`${c}-${r}`} aria-hidden className={base} onMouseEnter={(e) => showTip(e, cell)} />
-                  );
-                })}
-              </React.Fragment>
-            ))}
-          </div>
+          <HeatmapGrid
+            columns={columns}
+            months={months}
+            weekdays={weekdays}
+            labels={labels}
+            selectedDate={selectedDate}
+            onSelectDate={onSelectDate}
+            onShowTip={showTip}
+            onHideTip={hideTip}
+          />
         )}
 
         <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
@@ -226,3 +187,88 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
     </Card>
   );
 }
+
+interface HeatmapGridProps {
+  columns: Cell[][];
+  months: { col: number; label: string }[];
+  weekdays: string[];
+  labels: Map<string, string>;
+  selectedDate?: string | null;
+  onSelectDate?: (date: string) => void;
+  onShowTip: (el: HTMLElement, text: string) => void;
+  onHideTip: () => void;
+}
+
+/**
+ * The 26×7 cell grid. Memoized so moving the tooltip (parent state) does not
+ * re-render every cell; it only re-renders when data, locale or selection change.
+ */
+const HeatmapGrid = React.memo(function HeatmapGrid({
+  columns,
+  months,
+  weekdays,
+  labels,
+  selectedDate,
+  onSelectDate,
+  onShowTip,
+  onHideTip,
+}: HeatmapGridProps) {
+  return (
+    <div
+      className="grid gap-[3px]"
+      style={{ gridTemplateColumns: `auto repeat(${WEEKS}, minmax(0, 1fr))` }}
+      onMouseLeave={onHideTip}
+    >
+      {/* Month row */}
+      <span />
+      {Array.from({ length: WEEKS }, (_, c) => {
+        const m = months.find((x) => x.col === c);
+        return (
+          <span key={`m-${c}`} className="relative h-4">
+            {m && (
+              <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] leading-4 text-muted-foreground">
+                {m.label.replace(".", "")}
+              </span>
+            )}
+          </span>
+        );
+      })}
+
+      {/* Day rows */}
+      {weekdays.map((label, r) => (
+        <React.Fragment key={`r-${r}`}>
+          <span className="flex items-center pr-1.5 text-[10px] leading-none text-muted-foreground">{label}</span>
+          {columns.map((col, c) => {
+            const cell = col[r];
+            if (cell.isFuture) return <span key={`${c}-${r}`} aria-hidden />;
+            const level = cell.day?.intensity ?? 0;
+            const active = !!cell.day && cell.day.sessionCount > 0;
+            const selected = cell.date === selectedDate;
+            const text = labels.get(cell.date) ?? "";
+            const base = cn(
+              "aspect-square w-full rounded-[3px] transition-[box-shadow,transform] duration-150",
+              intensityClasses[level],
+              cell.isToday && !selected && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card",
+              selected && "ring-2 ring-primary ring-offset-1 ring-offset-card"
+            );
+            return active ? (
+              <button
+                key={`${c}-${r}`}
+                type="button"
+                aria-label={text}
+                aria-pressed={selected}
+                onClick={() => onSelectDate?.(cell.date)}
+                onMouseEnter={(e) => onShowTip(e.currentTarget, text)}
+                onFocus={(e) => onShowTip(e.currentTarget, text)}
+                onBlur={onHideTip}
+                className={cn(base, "cursor-pointer hover:scale-110 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+              />
+            ) : (
+              <span key={`${c}-${r}`} aria-hidden className={base} onMouseEnter={(e) => onShowTip(e.currentTarget, text)} />
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+});

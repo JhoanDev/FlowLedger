@@ -13,9 +13,10 @@ fn compute_current_hours(
     week_start: &str,
 ) -> Result<f64, String> {
     // WORK goals filter by project_id, STUDY goals filter by tag_id via session_tags
-    if goal_type == "WORK" && project_id.is_some() {
+    // Runs once per goal row: cached statements skip re-parsing the SQL.
+    if let Some(pid) = project_id.filter(|_| goal_type == "WORK") {
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT COALESCE(SUM(duration_seconds) / 3600.0, 0)
                  FROM sessions
                  WHERE status = 'COMPLETED'
@@ -26,16 +27,16 @@ fn compute_current_hours(
             )
             .map_err(|e| format!("Query error: {}", e))?;
         let hours: f64 = stmt
-            .query_row(rusqlite::params![project_id.unwrap(), week_start], |row| {
+            .query_row(rusqlite::params![pid, week_start], |row| {
                 row.get(0)
             })
             .map_err(|e| format!("Query error: {}", e))?;
         return Ok((hours * 10.0).round() / 10.0);
     }
 
-    if goal_type == "STUDY" && tag_id.is_some() {
+    if let Some(tid) = tag_id.filter(|_| goal_type == "STUDY") {
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT COALESCE(SUM(s.duration_seconds) / 3600.0, 0)
                  FROM sessions s
                  INNER JOIN session_tags st ON st.session_id = s.id
@@ -47,7 +48,7 @@ fn compute_current_hours(
             )
             .map_err(|e| format!("Query error: {}", e))?;
         let hours: f64 = stmt
-            .query_row(rusqlite::params![tag_id.unwrap(), week_start], |row| {
+            .query_row(rusqlite::params![tid, week_start], |row| {
                 row.get(0)
             })
             .map_err(|e| format!("Query error: {}", e))?;
@@ -56,7 +57,7 @@ fn compute_current_hours(
 
     // General goal: all sessions of that type in the week
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "SELECT COALESCE(SUM(duration_seconds) / 3600.0, 0)
              FROM sessions
              WHERE status = 'COMPLETED'
@@ -79,22 +80,20 @@ fn resolve_label(
 ) -> String {
     if goal_type == "WORK" {
         if let Some(pid) = project_id {
-            if let Ok(name) = conn.query_row(
-                "SELECT name FROM projects WHERE id = ?1",
-                rusqlite::params![pid],
-                |row| row.get::<_, String>(0),
-            ) {
+            if let Ok(name) = conn
+                .prepare_cached("SELECT name FROM projects WHERE id = ?1")
+                .and_then(|mut stmt| stmt.query_row(rusqlite::params![pid], |row| row.get::<_, String>(0)))
+            {
                 return name;
             }
         }
     }
     if goal_type == "STUDY" {
         if let Some(tid) = tag_id {
-            if let Ok(name) = conn.query_row(
-                "SELECT name FROM tags WHERE id = ?1",
-                rusqlite::params![tid],
-                |row| row.get::<_, String>(0),
-            ) {
+            if let Ok(name) = conn
+                .prepare_cached("SELECT name FROM tags WHERE id = ?1")
+                .and_then(|mut stmt| stmt.query_row(rusqlite::params![tid], |row| row.get::<_, String>(0)))
+            {
                 return name;
             }
         }
@@ -141,7 +140,7 @@ fn get_current_week_start() -> String {
     monday.format("%Y-%m-%d").to_string()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_weekly_goals(
     db: State<'_, DbPool>,
     week_start: Option<String>,
@@ -171,7 +170,7 @@ pub fn get_weekly_goals(
     Ok(goals)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_weekly_goal(
     db: State<'_, DbPool>,
     #[allow(non_snake_case)] r#type: String,
@@ -221,7 +220,7 @@ pub fn create_weekly_goal(
     Ok(goal)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn update_weekly_goal(
     db: State<'_, DbPool>,
     id: i64,
@@ -248,7 +247,7 @@ pub fn update_weekly_goal(
         .map_err(|_| format!("WeeklyGoal {} not found", id))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_weekly_goal(db: State<'_, DbPool>, id: i64) -> Result<bool, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     let affected = conn
@@ -257,7 +256,7 @@ pub fn delete_weekly_goal(db: State<'_, DbPool>, id: i64) -> Result<bool, String
     Ok(affected > 0)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_goal_progress(
     db: State<'_, DbPool>,
     goal_id: i64,
@@ -292,7 +291,7 @@ pub fn get_goal_progress(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_goals_summary(db: State<'_, DbPool>) -> Result<WeeklyGoalSummary, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     let current_week = get_current_week_start();
@@ -338,7 +337,7 @@ pub fn get_goals_summary(db: State<'_, DbPool>) -> Result<WeeklyGoalSummary, Str
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_goals_history(db: State<'_, DbPool>) -> Result<Vec<WeeklyGoalGroup>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -387,4 +386,81 @@ pub fn compute_current_hours_pub(
     week_start: &str,
 ) -> Result<f64, String> {
     compute_current_hours(conn, goal_type, project_id, tag_id, week_start)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::migrations;
+    use rusqlite::Connection;
+
+    const WEEK: &str = "2024-01-01"; // Monday
+
+    fn setup() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+        conn.execute_batch(migrations::CREATE_TABLES).unwrap();
+        conn
+    }
+
+    fn insert_session(
+        conn: &Connection,
+        session_type: &str,
+        project_id: Option<i64>,
+        tag_id: Option<i64>,
+        seconds: i64,
+        started_at: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO sessions (type, project_id, timer_mode, status, duration_seconds, started_at)
+             VALUES (?1, ?2, 'PROGRESSIVE', 'COMPLETED', ?3, ?4)",
+            rusqlite::params![session_type, project_id, seconds, started_at],
+        )
+        .unwrap();
+        if let Some(tag_id) = tag_id {
+            conn.execute(
+                "INSERT INTO session_tags (session_id, tag_id) VALUES (?1, ?2)",
+                rusqlite::params![conn.last_insert_rowid(), tag_id],
+            )
+            .unwrap();
+        }
+    }
+
+    #[test]
+    fn current_hours_by_project_tag_and_general() {
+        let conn = setup();
+        conn.execute("INSERT INTO projects (name) VALUES ('App')", []).unwrap();
+        let project = conn.last_insert_rowid();
+        conn.execute("INSERT INTO tags (name) VALUES ('Rust')", []).unwrap();
+        let tag = conn.last_insert_rowid();
+
+        insert_session(&conn, "WORK", Some(project), None, 3600, "2024-01-02T10:00:00");
+        insert_session(&conn, "WORK", None, None, 1800, "2024-01-03T10:00:00");
+        insert_session(&conn, "STUDY", None, Some(tag), 5400, "2024-01-04T10:00:00");
+        // Next week: must be ignored.
+        insert_session(&conn, "WORK", Some(project), None, 7200, "2024-01-08T10:00:00");
+
+        // Repeated calls reuse the cached statements and must stay correct.
+        for _ in 0..2 {
+            assert_eq!(compute_current_hours(&conn, "WORK", Some(project), None, WEEK).unwrap(), 1.0);
+            assert_eq!(compute_current_hours(&conn, "STUDY", None, Some(tag), WEEK).unwrap(), 1.5);
+            assert_eq!(compute_current_hours(&conn, "WORK", None, None, WEEK).unwrap(), 1.5);
+        }
+        // A WORK goal never filters by tag: falls back to the general query.
+        assert_eq!(compute_current_hours(&conn, "WORK", None, Some(tag), WEEK).unwrap(), 1.5);
+    }
+
+    #[test]
+    fn resolve_label_uses_project_or_tag_name() {
+        let conn = setup();
+        conn.execute("INSERT INTO projects (name) VALUES ('App')", []).unwrap();
+        let project = conn.last_insert_rowid();
+        conn.execute("INSERT INTO tags (name) VALUES ('Rust')", []).unwrap();
+        let tag = conn.last_insert_rowid();
+
+        assert_eq!(resolve_label(&conn, "WORK", Some(project), None), "App");
+        assert_eq!(resolve_label(&conn, "STUDY", None, Some(tag)), "Rust");
+        assert_eq!(resolve_label(&conn, "WORK", Some(999), None), "General");
+        assert_eq!(resolve_label(&conn, "STUDY", None, None), "General");
+    }
 }

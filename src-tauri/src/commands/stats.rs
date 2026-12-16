@@ -104,7 +104,7 @@ fn compute_best_streak(dates: &[String]) -> i64 {
 
 // ─── Dashboard Stats ────────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_dashboard_stats(db: State<'_, DbPool>) -> Result<DashboardStats, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -238,7 +238,7 @@ pub fn get_dashboard_stats(db: State<'_, DbPool>) -> Result<DashboardStats, Stri
 
 // ─── Heatmap ────────────────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_heatmap(db: State<'_, DbPool>) -> Result<Vec<HeatmapDay>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -286,7 +286,7 @@ pub fn get_heatmap(db: State<'_, DbPool>) -> Result<Vec<HeatmapDay>, String> {
 
 // ─── Distribution Charts ────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_work_distribution(db: State<'_, DbPool>) -> Result<DistributionChart, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -329,7 +329,7 @@ pub fn get_work_distribution(db: State<'_, DbPool>) -> Result<DistributionChart,
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_study_distribution(db: State<'_, DbPool>) -> Result<DistributionChart, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -375,7 +375,7 @@ pub fn get_study_distribution(db: State<'_, DbPool>) -> Result<DistributionChart
 
 // ─── Top Rated ──────────────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_top_rated_work(db: State<'_, DbPool>) -> Result<Vec<TopRatedItem>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -413,7 +413,7 @@ pub fn get_top_rated_work(db: State<'_, DbPool>) -> Result<Vec<TopRatedItem>, St
     Ok(items)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_top_rated_study(db: State<'_, DbPool>) -> Result<Vec<TopRatedItem>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
@@ -454,13 +454,13 @@ pub fn get_top_rated_study(db: State<'_, DbPool>) -> Result<Vec<TopRatedItem>, S
 
 // ─── Streak & Consistency ───────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_streak_info(db: State<'_, DbPool>) -> Result<StreakInfo, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     compute_streak(&conn)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_consistency_days(
     db: State<'_, DbPool>,
     days: Option<i64>,
@@ -500,7 +500,7 @@ pub fn get_consistency_days(
 
 // ─── Calendar ───────────────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_calendar_days(
     db: State<'_, DbPool>,
     year: i32,
@@ -582,7 +582,7 @@ pub fn get_calendar_days(
 
 // ─── Study Tag Ranking ─────────────────────────────────────────
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_study_tag_ranking(db: State<'_, DbPool>) -> Result<Vec<StudyTagRankingItem>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
 
