@@ -128,6 +128,9 @@ const en = {
     notes: "Notes",
     save: "Save & Back to Dashboard",
     discard: "Discard",
+    discardConfirmTitle: "Discard this session?",
+    discardConfirmDesc: "The tracked time won't be saved.",
+    discarded: "Session discarded",
     deleteSession: "Delete Session",
     deleteSessionConfirm: "This session will be permanently deleted. This action cannot be undone.",
     sessionDeleted: "Session deleted",
@@ -373,6 +376,8 @@ const en = {
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
     openMenu: "Open menu",
+    openSession: "Open session",
+    sessionReview: "Awaiting review",
   },
 } as const;
 

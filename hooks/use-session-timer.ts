@@ -115,5 +115,7 @@ export function useSessionTimer({
     pause,
     resume,
     stop,
+    /** Exact elapsed seconds right now (the `seconds` state can lag by one sync). */
+    getElapsedSeconds: elapsedSeconds,
   };
 }

@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { Tooltip } from "@/components/ui/tooltip";
+import { SessionMiniTimer } from "@/components/layout/session-mini-timer";
 import { duration, ease, spring } from "@/lib/motion";
 
 export const SIDEBAR_WIDTH = 232;
@@ -186,6 +187,9 @@ export function Sidebar({
           </button>
         </Tooltip>
       </div>
+
+      {/* Running session (hidden on the Session page) */}
+      <SessionMiniTimer collapsed={isCollapsed} onNavigate={onNavClick} />
 
       {/* Navigation */}
       <nav className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden px-3">

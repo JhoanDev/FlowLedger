@@ -5,6 +5,7 @@ import { I18nProvider } from "@/providers/i18n-provider";
 import { CommandPaletteProvider } from "@/providers/command-palette-provider";
 import { MotionProvider } from "@/providers/motion-provider";
 import { ToastProvider } from "@/providers/toast-provider";
+import { SessionProvider } from "@/providers/session-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { GlobalLoader } from "@/components/layout/global-loader";
 import "./globals.css";
@@ -38,10 +39,12 @@ export default function RootLayout({
           <I18nProvider>
             <SettingsProvider>
               <ToastProvider>
-                <CommandPaletteProvider>
-                  <GlobalLoader />
-                  <AppShell>{children}</AppShell>
-                </CommandPaletteProvider>
+                <SessionProvider>
+                  <CommandPaletteProvider>
+                    <GlobalLoader />
+                    <AppShell>{children}</AppShell>
+                  </CommandPaletteProvider>
+                </SessionProvider>
               </ToastProvider>
             </SettingsProvider>
           </I18nProvider>

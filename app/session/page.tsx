@@ -19,7 +19,7 @@ import { duration, ease } from "@/lib/motion";
 import { formatDuration } from "@/lib/format";
 import { useAsync } from "@/hooks/use-async";
 import { useFormatters } from "@/hooks/use-formatters";
-import { useSettings } from "@/providers/settings-provider";
+import { useActiveSession } from "@/providers/session-provider";
 import { useToast } from "@/providers/toast-provider";
 import { saveManualSession } from "@/services/sessions";
 import { getProjects } from "@/services/projects";
@@ -27,7 +27,6 @@ import { getTags } from "@/services/tags";
 import { consumeSessionIntent, subscribeSessionIntent, type SessionIntent } from "@/lib/session-intent";
 import type { SessionStartConfig, SessionReviewData, Session, SessionType } from "@/types";
 
-type SessionState = "IDLE" | "ACTIVE" | "REVIEW";
 type ActivePanel = "config" | "manual";
 
 const stateTransition = {
@@ -91,14 +90,10 @@ export default function SessionPage() {
   const { t } = useTranslation();
   const toast = useToast();
   const fmt = useFormatters();
-  const { settings } = useSettings();
+  const session = useActiveSession();
+  const { state: sessionState, config: sessionConfig, startedAt, finishedAt, elapsedSeconds } = session;
 
-  const [sessionState, setSessionState] = React.useState<SessionState>("IDLE");
-  const [sessionConfig, setSessionConfig] = React.useState<SessionStartConfig | null>(null);
-  const [startedAt, setStartedAt] = React.useState<Date | null>(null);
-  const [finishedAt, setFinishedAt] = React.useState<Date | null>(null);
   const [activePanel, setActivePanel] = React.useState<ActivePanel>("config");
-  const [elapsedSeconds, setElapsedSeconds] = React.useState<number | null>(null);
 
   const projects = useAsync(getProjects);
   const tags = useAsync(getTags);
@@ -125,34 +120,12 @@ export default function SessionPage() {
     return subscribeSessionIntent(apply);
   }, []);
 
-  React.useEffect(() => {
-    // Strict mode: fullscreen while the timer runs.
-    if (sessionState === "ACTIVE" && settings?.strictModeDefault) {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch((err) => {
-          console.warn("Strict mode fullscreen request failed:", err);
-        });
-      }
-    } else if (sessionState === "REVIEW" || sessionState === "IDLE") {
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch((err) => {
-          console.warn("Failed to exit fullscreen:", err);
-        });
-      }
-    }
-  }, [sessionState, settings?.strictModeDefault]);
-
   const handleSessionStarted = (config: SessionStartConfig) => {
-    setSessionConfig(config);
-    setStartedAt(new Date());
-    setElapsedSeconds(null);
-    setSessionState("ACTIVE");
-  };
-
-  const handleTimerFinished = (secs: number) => {
-    setElapsedSeconds(secs);
-    setFinishedAt(new Date());
-    setSessionState("REVIEW");
+    // Name + colour for the sidebar mini-timer: the project (WORK) or the first tag.
+    const project = config.projectId !== null ? projects.data?.find((p) => p.id === config.projectId) : undefined;
+    const firstTag = tags.data?.find((tag) => config.tagIds.includes(tag.id));
+    const label = project ?? firstTag;
+    session.start(config, label ? { name: label.name, color: label.color } : null);
   };
 
   const computeDuration = (end: Date) =>
@@ -162,6 +135,7 @@ export default function SessionPage() {
 
   const handleReviewSaved = async (data: SessionReviewData) => {
     if (!sessionConfig || !startedAt) {
+      session.reset();
       router.push("/");
       return;
     }
@@ -183,12 +157,18 @@ export default function SessionPage() {
     try {
       await saveManualSession(sessionPayload, sessionConfig.tagIds);
       toast.success(t("toast.sessionSaved"));
+      session.reset();
       router.push("/");
     } catch (error) {
       // Stay on the review screen so the session isn't lost; the user can retry.
       console.error("Failed to save session:", error);
-      toast.error(t("toast.sessionSaveFailed"), t("toast.tryAgain"));
+      toast.error(t("toast.sessionSaveFailed"), error instanceof Error ? error.message : t("toast.tryAgain"));
     }
+  };
+
+  const handleReviewDiscarded = () => {
+    session.reset();
+    toast.info(t("session.discarded"));
   };
 
   const themeClass =
@@ -281,17 +261,16 @@ export default function SessionPage() {
                   longBreakSeconds={sessionConfig.longBreakSeconds ?? 15 * 60}
                   cyclesBeforeLongBreak={sessionConfig.cyclesBeforeLongBreak ?? 4}
                   context={context}
-                  onFinish={handleTimerFinished}
                 />
               ) : (
-                <TimerDisplay mode="PROGRESSIVE" initialSeconds={0} context={context} onFinish={handleTimerFinished} />
+                <TimerDisplay context={context} />
               )}
             </motion.div>
           )}
 
           {sessionState === "REVIEW" && (
             <motion.div key="review" {...stateTransition} className="flex h-full items-start justify-center py-2 lg:items-center">
-              <SessionReviewForm onSave={handleReviewSaved} summary={summary} className="max-w-lg" />
+              <SessionReviewForm onSave={handleReviewSaved} onDiscard={handleReviewDiscarded} summary={summary} className="max-w-lg" />
             </motion.div>
           )}
         </AnimatePresence>

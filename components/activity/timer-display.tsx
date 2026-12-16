@@ -1,62 +1,34 @@
 "use client";
 
-import * as React from "react";
 import { Pause, Play, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useSessionTimer } from "@/hooks/use-session-timer";
+import { useActiveSession, useSessionClock } from "@/providers/session-provider";
 import { FocusStage, RoundButton, TimerDigits, TimerRing, TimerStatus, useSpaceToggle } from "./focus-stage";
-import type { TimerMode } from "@/types";
 
 interface TimerDisplayProps {
-  initialSeconds?: number;
-  mode?: TimerMode;
-  /** Start counting on mount (the user already pressed "Start session"). */
-  autoStart?: boolean;
   /** Chips describing the session (type, project, tags). */
   context?: React.ReactNode;
-  onFinish?: (elapsedSeconds: number) => void;
 }
 
-export function TimerDisplay({
-  initialSeconds = 0,
-  mode = "PROGRESSIVE",
-  autoStart = true,
-  context,
-  onFinish,
-}: TimerDisplayProps) {
+/** Progressive (count-up) timer. State lives in the SessionProvider. */
+export function TimerDisplay({ context }: TimerDisplayProps) {
   const { t } = useTranslation();
-  const { seconds, formattedTime, isActive, isPaused, start, pause, resume, stop } = useSessionTimer({
-    initialSeconds,
-    mode,
-    onTimerComplete: onFinish,
-  });
+  const { toggle, end } = useActiveSession();
+  const { seconds, formattedTime, isActive, running, statusLabel } = useSessionClock();
 
-  React.useEffect(() => {
-    if (autoStart) start();
-  }, [autoStart, start]);
-
-  const running = isActive && !isPaused;
-  const toggle = () => (!isActive ? start() : isPaused ? resume() : pause());
   useSpaceToggle(toggle);
 
-  const end = () => {
-    const elapsed = mode === "PROGRESSIVE" ? seconds : initialSeconds - seconds;
-    stop();
-    onFinish?.(elapsed);
-  };
-
-  const status = !isActive ? t("session.pomodoroReady") : isPaused ? t("session.statusPaused") : t("session.statusActive");
-  const progress = mode === "PROGRESSIVE" ? (seconds % 60) / 60 : initialSeconds > 0 ? 1 - seconds / initialSeconds : 0;
-  const cycleKey = mode === "PROGRESSIVE" ? Math.floor(seconds / 60) : "countdown";
+  const progress = (seconds % 60) / 60;
+  const cycleKey = Math.floor(seconds / 60);
 
   return (
-    <FocusStage running={running} documentTitle={`${formattedTime} · ${status} — FlowLedger`}>
+    <FocusStage running={running}>
       <div className="flex flex-col items-center gap-8">
         {context}
 
         <TimerRing progress={progress} cycleKey={cycleKey}>
           <TimerDigits value={formattedTime} dimmed={!running} />
-          <TimerStatus label={status} running={running} />
+          <TimerStatus label={statusLabel} running={running} />
         </TimerRing>
 
         <div className="flex items-center gap-5">

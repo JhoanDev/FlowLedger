@@ -1,11 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Check, CheckCircle2, Star } from "lucide-react";
+import { Check, CheckCircle2, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field } from "@/components/ui/field";
 import type { SessionReviewData } from "@/types";
 
@@ -13,6 +14,8 @@ export type { SessionReviewData };
 
 interface SessionReviewFormProps {
   onSave: (data: SessionReviewData) => void | Promise<void>;
+  /** Drops the session without saving (asks for confirmation first). */
+  onDiscard?: () => void;
   /** Start / end / total summary rendered above the rating. */
   summary?: React.ReactNode;
   className?: string;
@@ -46,11 +49,12 @@ export function StarRatingInput({ value, onChange }: { value: number; onChange: 
   );
 }
 
-export function SessionReviewForm({ onSave, summary, className }: SessionReviewFormProps) {
+export function SessionReviewForm({ onSave, onDiscard, summary, className }: SessionReviewFormProps) {
   const { t } = useTranslation();
   const [rating, setRating] = React.useState(0);
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [confirmDiscard, setConfirmDiscard] = React.useState(false);
   const notesId = React.useId();
 
   const handleSave = async () => {
@@ -98,6 +102,25 @@ export function SessionReviewForm({ onSave, summary, className }: SessionReviewF
         {!saving && <Check className="h-4 w-4" />}
         {t("session.save")}
       </Button>
+
+      {onDiscard && (
+        <>
+          <Button variant="ghost" onClick={() => setConfirmDiscard(true)} disabled={saving} className="mt-2 w-full">
+            <Trash2 className="h-4 w-4" />
+            {t("session.discard")}
+          </Button>
+          <ConfirmDialog
+            open={confirmDiscard}
+            onOpenChange={setConfirmDiscard}
+            tone="destructive"
+            icon={Trash2}
+            title={t("session.discardConfirmTitle")}
+            description={t("session.discardConfirmDesc")}
+            confirmLabel={t("session.discard")}
+            onConfirm={onDiscard}
+          />
+        </>
+      )}
     </Card>
   );
 }

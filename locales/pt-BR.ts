@@ -128,6 +128,9 @@ const ptBR = {
     notes: "Anotações",
     save: "Salvar & Voltar ao Painel",
     discard: "Descartar",
+    discardConfirmTitle: "Descartar esta sessão?",
+    discardConfirmDesc: "O tempo registrado não será salvo.",
+    discarded: "Sessão descartada",
     deleteSession: "Excluir Sessão",
     deleteSessionConfirm: "Esta sessão será excluída permanentemente. Esta ação não pode ser desfeita.",
     sessionDeleted: "Sessão excluída",
@@ -373,6 +376,8 @@ const ptBR = {
     collapseSidebar: "Recolher barra lateral",
     expandSidebar: "Expandir barra lateral",
     openMenu: "Abrir menu",
+    openSession: "Abrir sessão",
+    sessionReview: "Aguardando revisão",
   },
 } as const;
 

@@ -5,7 +5,7 @@ import { Pause, Play, SkipForward, Square } from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { usePomodoroTimer } from "@/hooks/use-pomodoro-timer";
+import { useActiveSession, useSessionClock } from "@/providers/session-provider";
 import { FocusStage, RoundButton, TimerDigits, TimerRing, TimerStatus, useSpaceToggle } from "./focus-stage";
 
 interface PomodoroDisplayProps {
@@ -13,9 +13,8 @@ interface PomodoroDisplayProps {
   shortBreakSeconds: number;
   longBreakSeconds: number;
   cyclesBeforeLongBreak: number;
-  autoStart?: boolean;
+  /** Chips describing the session (type, project, tags). */
   context?: React.ReactNode;
-  onFinish: (totalWorkSeconds: number) => void;
 }
 
 function CycleDots({ completed, total }: { completed: number; total: number }) {
@@ -35,16 +34,16 @@ function CycleDots({ completed, total }: { completed: number; total: number }) {
   );
 }
 
+/** Pomodoro timer. State lives in the SessionProvider; props only size the ring. */
 export function PomodoroDisplay({
   workSeconds,
   shortBreakSeconds,
   longBreakSeconds,
   cyclesBeforeLongBreak,
-  autoStart = true,
   context,
-  onFinish,
 }: PomodoroDisplayProps) {
   const { t } = useTranslation();
+  const { toggle, end, skipBreak } = useActiveSession();
   const {
     seconds,
     formattedTime,
@@ -53,35 +52,18 @@ export function PomodoroDisplay({
     accumulatedWorkSeconds,
     formattedAccumulated,
     isActive,
-    isPaused,
-    start,
-    pause,
-    resume,
-    skipBreak,
-    finish,
-  } = usePomodoroTimer({ workSeconds, shortBreakSeconds, longBreakSeconds, cyclesBeforeLongBreak, onFinish });
+    running,
+    statusLabel: status,
+  } = useSessionClock();
 
-  React.useEffect(() => {
-    if (autoStart) start();
-  }, [autoStart, start]);
-
-  const running = isActive && !isPaused;
   const isBreak = phase !== "WORK";
-  const toggle = () => (!isActive ? start() : isPaused ? resume() : pause());
   useSpaceToggle(toggle);
 
   const phaseTotal = phase === "WORK" ? workSeconds : phase === "SHORT_BREAK" ? shortBreakSeconds : longBreakSeconds;
-  const phaseLabel =
-    phase === "WORK"
-      ? t("session.pomodoroFocus")
-      : phase === "SHORT_BREAK"
-        ? t("session.pomodoroShortBreak")
-        : t("session.pomodoroLongBreak");
-  const status = !isActive ? t("session.pomodoroReady") : isPaused ? t("session.statusPaused") : phaseLabel;
   const round = Math.floor(completedPomodoros / cyclesBeforeLongBreak) + 1;
 
   return (
-    <FocusStage running={running} documentTitle={`${formattedTime} · ${status} — FlowLedger`}>
+    <FocusStage running={running}>
       <div className="flex flex-col items-center gap-8">
         {context}
 
@@ -107,7 +89,7 @@ export function PomodoroDisplay({
         </TimerRing>
 
         <div className="flex items-center gap-5">
-          <RoundButton label={t("session.pomodoroEndSession")} onClick={finish}>
+          <RoundButton label={t("session.pomodoroEndSession")} onClick={end}>
             <Square className="h-4 w-4 fill-current" />
           </RoundButton>
           <RoundButton

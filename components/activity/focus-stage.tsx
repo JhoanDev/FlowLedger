@@ -5,12 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
 
-/* ─── Stage: immersive backdrop + document title ─────────────────── */
+/* ─── Stage: immersive backdrop ──────────────────────────────────── */
 
 interface FocusStageProps {
   running: boolean;
-  /** Shown in the window/tab title while the stage is mounted. */
-  documentTitle: string;
   children: React.ReactNode;
   className?: string;
 }
@@ -19,20 +17,8 @@ interface FocusStageProps {
  * Full-bleed focus surface. The ambient glow uses --primary, so it follows
  * the theme-work / theme-study class set by the page.
  */
-export function FocusStage({ running, documentTitle, children, className }: FocusStageProps) {
+export function FocusStage({ running, children, className }: FocusStageProps) {
   const reduceMotion = useReducedMotion();
-
-  // Declared first: captures the original title before the next effect changes it.
-  React.useEffect(() => {
-    const original = document.title;
-    return () => {
-      document.title = original;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    document.title = documentTitle;
-  }, [documentTitle]);
 
   return (
     <div className={cn("relative isolate flex h-full min-h-[520px] w-full flex-col items-center justify-center overflow-hidden rounded-xl", className)}>

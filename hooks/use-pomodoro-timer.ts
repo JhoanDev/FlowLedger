@@ -14,7 +14,7 @@ interface UsePomodoroTimerProps {
 /** How often the display re-checks the clock (re-renders only when the second changes). */
 const SYNC_MS = 250;
 
-interface PomodoroConfig {
+export interface PomodoroConfig {
   workSeconds: number;
   shortBreakSeconds: number;
   longBreakSeconds: number;
@@ -100,7 +100,9 @@ export function usePomodoroTimer({
     };
   }, [isActive, isPaused, sync]);
 
-  const start = useCallback(() => {
+  /** `config` applies immediately (the props only reach the refs after the next render). */
+  const start = useCallback((config?: PomodoroConfig) => {
+    if (config) configRef.current = config;
     phaseRef.current = "WORK";
     completedRef.current = 0;
     accumulatedRef.current = 0;
