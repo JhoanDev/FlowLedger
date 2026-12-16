@@ -128,6 +128,8 @@ const en = {
     notes: "Notes",
     save: "Save & Back to Dashboard",
     discard: "Discard",
+    openProject: "Open project {{name}}",
+    openTag: "Open tag {{name}}",
     discardConfirmTitle: "Discard this session?",
     discardConfirmDesc: "The tracked time won't be saved.",
     discarded: "Session discarded",

@@ -61,6 +61,7 @@ export interface WeeklyGoal {
 // ─── Derived / View Types (not stored directly) ─────────────────
 
 export interface ActivityEntryTag {
+  id: number;
   name: string;
   color: string; // hex from tag entity
 }
@@ -68,6 +69,7 @@ export interface ActivityEntryTag {
 export interface ActivityEntry {
   id: number;
   type: SessionType;
+  projectId: number | null;
   projectName: string | null;
   projectColor: string | null; // hex from project entity
   tags: ActivityEntryTag[];

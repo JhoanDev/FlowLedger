@@ -128,6 +128,8 @@ const ptBR = {
     notes: "Anotações",
     save: "Salvar & Voltar ao Painel",
     discard: "Descartar",
+    openProject: "Abrir projeto {{name}}",
+    openTag: "Abrir tag {{name}}",
     discardConfirmTitle: "Descartar esta sessão?",
     discardConfirmDesc: "O tempo registrado não será salvo.",
     discarded: "Sessão descartada",

@@ -43,6 +43,7 @@ pub struct DistributionChart {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityEntryTag {
+    pub id: i64,
     pub name: String,
     pub color: String,
 }
@@ -53,6 +54,7 @@ pub struct ActivityEntry {
     pub id: i64,
     #[serde(rename = "type")]
     pub entry_type: String,
+    pub project_id: Option<i64>,
     pub project_name: Option<String>,
     pub project_color: Option<String>,
     pub tags: Vec<ActivityEntryTag>,

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { DeleteSessionDialog } from "@/components/ui/delete-session-dialog";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import type { ActivityEntry } from "@/types";
 
 /* ─── Small building blocks ─────────────────────────────────────── */
@@ -27,18 +28,77 @@ export function TypeIcon({ type, className }: { type: ActivityEntry["type"]; cla
   );
 }
 
-/** Entity chip — colour comes from user data (project/tag hex), not the theme. */
-export function EntityChip({ name, color, className }: { name: string; color?: string | null; className?: string }) {
+const chipClass =
+  "inline-flex max-w-[140px] items-center gap-1.5 rounded-sm border border-border/70 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground";
+
+/**
+ * Entity chip — colour comes from user data (project/tag hex), not the theme.
+ * With `onClick` it becomes a link-like button (opens the project/tag).
+ */
+export function EntityChip({
+  name,
+  color,
+  className,
+  onClick,
+  actionLabel,
+}: {
+  name: string;
+  color?: string | null;
+  className?: string;
+  onClick?: () => void;
+  /** Accessible name of the action (e.g. "Open project X"). */
+  actionLabel?: string;
+}) {
+  const content = (
+    <>
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color ?? undefined }} />
+      <span className="truncate">{name}</span>
+    </>
+  );
+  if (!onClick) return <span className={cn(chipClass, className)}>{content}</span>;
   return (
-    <span
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={actionLabel}
+      title={actionLabel}
       className={cn(
-        "inline-flex max-w-[140px] items-center gap-1.5 rounded-sm border border-border/70 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground",
+        chipClass,
+        "transition-colors duration-150 hover:border-muted-foreground/40 hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className
       )}
     >
-      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color ?? undefined }} />
-      <span className="truncate">{name}</span>
-    </span>
+      {content}
+    </button>
+  );
+}
+
+/** Project/tag name used as the row title; a button when it can be opened. */
+function EntityName({
+  name,
+  onOpen,
+  actionLabel,
+  className,
+}: {
+  name: string;
+  onOpen?: () => void;
+  actionLabel?: string;
+  className?: string;
+}) {
+  if (!onOpen) return <span className={className}>{name}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={actionLabel}
+      title={actionLabel}
+      className={cn(
+        "rounded-sm text-left decoration-muted-foreground/50 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
+    >
+      {name}
+    </button>
   );
 }
 
@@ -70,15 +130,39 @@ interface SessionItemProps {
   onDeleted?: () => void;
 }
 
+interface PrimaryLabel {
+  name: string;
+  color: string | null;
+  onOpen?: () => void;
+  actionLabel?: string;
+}
+
+/** Row title + chips; project and tags open their history in Projects & Tags. */
 function useLabels(activity: ActivityEntry) {
   const { t } = useTranslation();
+  const navigate = useAppNavigate();
   const typeLabel = activity.type === "WORK" ? t("session.work") : t("session.study");
-  const primary = activity.projectName
-    ? { name: activity.projectName, color: activity.projectColor }
-    : activity.tags[0]
-      ? { name: activity.tags[0].name, color: activity.tags[0].color }
-      : { name: typeLabel, color: null };
-  const chips = activity.projectName ? activity.tags : activity.tags.slice(1);
+
+  const openTag = (tag: ActivityEntry["tags"][number]) => ({
+    onOpen: () => navigate({ to: "/projects", tab: "TAGS", tagId: tag.id }),
+    actionLabel: t("session.openTag", { name: tag.name }),
+  });
+
+  const projectId = activity.projectId;
+  const primary: PrimaryLabel =
+    activity.projectName && projectId !== null
+      ? {
+          name: activity.projectName,
+          color: activity.projectColor,
+          onOpen: () => navigate({ to: "/projects", tab: "PROJECTS", projectId }),
+          actionLabel: t("session.openProject", { name: activity.projectName }),
+        }
+      : activity.projectName
+        ? { name: activity.projectName, color: activity.projectColor }
+        : activity.tags[0]
+          ? { name: activity.tags[0].name, color: activity.tags[0].color, ...openTag(activity.tags[0]) }
+          : { name: typeLabel, color: null };
+  const chips = (activity.projectName ? activity.tags : activity.tags.slice(1)).map((tag) => ({ ...tag, ...openTag(tag) }));
   return { typeLabel, primary, chips };
 }
 
@@ -130,12 +214,22 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: primary.color ?? undefined }} />
               {/* The primary label wins the space; chips shrink first. */}
-              <span className="min-w-0 shrink-0 basis-auto truncate text-sm font-medium text-foreground [max-width:70%]">
-                {primary.name}
-              </span>
+              <EntityName
+                name={primary.name}
+                onOpen={primary.onOpen}
+                actionLabel={primary.actionLabel}
+                className="min-w-0 shrink-0 basis-auto truncate text-sm font-medium text-foreground [max-width:70%]"
+              />
               <span className="hidden min-w-0 items-center gap-1 overflow-hidden @xs:flex">
                 {visibleChips.map((tag) => (
-                  <EntityChip key={tag.name} name={tag.name} color={tag.color} className="min-w-0 shrink" />
+                  <EntityChip
+                    key={tag.id}
+                    name={tag.name}
+                    color={tag.color}
+                    onClick={tag.onOpen}
+                    actionLabel={tag.actionLabel}
+                    className="min-w-0 shrink"
+                  />
                 ))}
                 {hidden > 0 && <span className="shrink-0 text-[11px] text-muted-foreground">+{hidden}</span>}
               </span>
@@ -164,9 +258,14 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: primary.color ?? undefined }} />
-              <span className="truncate text-sm font-medium text-foreground">{primary.name}</span>
+              <EntityName
+                name={primary.name}
+                onOpen={primary.onOpen}
+                actionLabel={primary.actionLabel}
+                className="truncate text-sm font-medium text-foreground"
+              />
               {chips.map((tag) => (
-                <EntityChip key={tag.name} name={tag.name} color={tag.color} />
+                <EntityChip key={tag.id} name={tag.name} color={tag.color} onClick={tag.onOpen} actionLabel={tag.actionLabel} />
               ))}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

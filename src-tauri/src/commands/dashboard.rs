@@ -9,7 +9,7 @@ fn fetch_tags_for_session(
 ) -> Vec<ActivityEntryTag> {
     // Runs once per session row: the cached statement skips re-parsing the SQL.
     let mut stmt = match conn.prepare_cached(
-        "SELECT t.name, t.color
+        "SELECT t.id, t.name, t.color
          FROM tags t
          INNER JOIN session_tags st ON st.tag_id = t.id
          WHERE st.session_id = ?1",
@@ -20,8 +20,9 @@ fn fetch_tags_for_session(
 
     stmt.query_map(rusqlite::params![session_id], |row| {
         Ok(ActivityEntryTag {
-            name: row.get(0)?,
-            color: row.get(1)?,
+            id: row.get(0)?,
+            name: row.get(1)?,
+            color: row.get(2)?,
         })
     })
     .map(|rows| rows.filter_map(|r| r.ok()).collect())
@@ -40,7 +41,7 @@ fn query_activities(
     };
     let sql = format!(
         "SELECT s.id, s.type, p.name, p.color,
-                s.duration_seconds, s.started_at, s.rating, s.notes
+                s.duration_seconds, s.started_at, s.rating, s.notes, s.project_id
          FROM sessions s
          LEFT JOIN projects p ON s.project_id = p.id
          WHERE s.status = 'COMPLETED' {}
@@ -62,13 +63,14 @@ fn query_activities(
                 row.get::<_, String>(5)?,
                 row.get::<_, Option<i64>>(6)?,
                 row.get::<_, String>(7)?,
+                row.get::<_, Option<i64>>(8)?,
             ))
         })
         .map_err(|e| format!("Query error: {}", e))?;
 
     let mut entries = Vec::new();
     for row in rows {
-        let (id, entry_type, project_name, project_color, duration, started_at, rating, notes) =
+        let (id, entry_type, project_name, project_color, duration, started_at, rating, notes, project_id) =
             row.map_err(|e| format!("Row error: {}", e))?;
 
         let tags = fetch_tags_for_session(conn, id);
@@ -76,6 +78,7 @@ fn query_activities(
         entries.push(ActivityEntry {
             id,
             entry_type,
+            project_id,
             project_name,
             project_color,
             tags,
@@ -198,6 +201,24 @@ mod tests {
         assert_eq!(tag_names(&entries[0]), vec!["Rust", "SQL"]);
         assert!(entries[1].tags.is_empty());
         assert_eq!(tag_names(&entries[2]), vec!["SQL"]);
+        assert_eq!(entries[2].tags[0].id, sql, "tags carry their id (chips link to them)");
+        assert!(entries.iter().all(|e| e.project_id.is_none()));
+    }
+
+    #[test]
+    fn project_id_is_returned_for_linking() {
+        let conn = setup();
+        conn.execute("INSERT INTO projects (name) VALUES ('App')", []).unwrap();
+        let project = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO sessions (type, project_id, timer_mode, status, duration_seconds, started_at)
+             VALUES ('WORK', ?1, 'PROGRESSIVE', 'COMPLETED', 600, '2024-01-01T10:00:00')",
+            rusqlite::params![project],
+        )
+        .unwrap();
+        let entries = query_activities(&conn, "", &[], None).unwrap();
+        assert_eq!(entries[0].project_id, Some(project));
+        assert_eq!(entries[0].project_name.as_deref(), Some("App"));
     }
 
     #[test]

@@ -20,13 +20,13 @@ function getProjectName(projectId: number | null): string | null {
   return mockProjects.find((p) => p.id === projectId)?.name ?? null;
 }
 
-function getSessionTags(sessionId: number): { name: string; color: string }[] {
+function getSessionTags(sessionId: number): { id: number; name: string; color: string }[] {
   const tagIds = mockSessionTags
     .filter((st) => st.sessionId === sessionId)
     .map((st) => st.tagId);
   return mockTags
     .filter((t) => tagIds.includes(t.id))
-    .map((t) => ({ name: t.name, color: t.color }));
+    .map((t) => ({ id: t.id, name: t.name, color: t.color }));
 }
 
 function getProjectColor(projectId: number | null): string {
@@ -94,6 +94,7 @@ export function getMockActivities(): ActivityEntry[] {
     .map((s) => ({
       id: s.id,
       type: s.type,
+      projectId: s.projectId,
       projectName: getProjectName(s.projectId),
       projectColor: getProjectColor(s.projectId),
       tags: getSessionTags(s.id),
@@ -112,6 +113,7 @@ export function getMockActivitiesByDate(date: string): ActivityEntry[] {
     .map((s) => ({
       id: s.id,
       type: s.type,
+      projectId: s.projectId,
       projectName: getProjectName(s.projectId),
       projectColor: getProjectColor(s.projectId),
       tags: getSessionTags(s.id),
@@ -129,6 +131,7 @@ export function getMockActivitiesByProject(projectId: number): ActivityEntry[] {
     .map((s) => ({
       id: s.id,
       type: s.type,
+      projectId: s.projectId,
       projectName: getProjectName(s.projectId),
       projectColor: getProjectColor(s.projectId),
       tags: getSessionTags(s.id),
@@ -149,6 +152,7 @@ export function getMockActivitiesByTag(tagId: number): ActivityEntry[] {
     .map((s) => ({
       id: s.id,
       type: s.type,
+      projectId: s.projectId,
       projectName: getProjectName(s.projectId),
       projectColor: getProjectColor(s.projectId),
       tags: getSessionTags(s.id),
