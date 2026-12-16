@@ -47,6 +47,9 @@ const ptBR = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
+    openProjects: "Abrir projetos",
+    openTags: "Abrir tags",
+    openGoals: "Abrir metas",
     title: "Visão Geral",
     recentActivity: "Atividade Recente",
     noActivity: "Nenhuma sessão registrada ainda.",

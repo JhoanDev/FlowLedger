@@ -47,6 +47,9 @@ const en = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
+    openProjects: "Open projects",
+    openTags: "Open tags",
+    openGoals: "Open goals",
     title: "Overview",
     recentActivity: "Recent Activity",
     noActivity: "No sessions logged yet.",

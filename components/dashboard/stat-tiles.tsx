@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion } from "motion/react";
 import { BookOpen, Briefcase, Flame, Minus, Target, TrendingDown, TrendingUp } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -10,6 +11,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { fadeUp } from "@/lib/motion";
 import { useFormatters } from "@/hooks/use-formatters";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import type { DashboardStats } from "@/types";
 
 interface TileProps {
@@ -19,12 +21,34 @@ interface TileProps {
   value: React.ReactNode;
   footer?: React.ReactNode;
   isLoading: boolean;
+  /** Makes the tile a button that opens the related screen. */
+  onOpen?: () => void;
+  /** Tooltip/accessible hint for `onOpen` (e.g. "Open goals"). */
+  openLabel?: string;
 }
 
-function Tile({ label, icon: Icon, iconClass, value, footer, isLoading }: TileProps) {
+function Tile({ label, icon: Icon, iconClass, value, footer, isLoading, onOpen, openLabel }: TileProps) {
+  const clickable = Boolean(onOpen) && !isLoading;
   return (
     <motion.div variants={fadeUp} className="min-w-0">
-      <Card className="flex h-full flex-col gap-2 p-4">
+      <Card
+        interactive={clickable}
+        role={clickable ? "button" : undefined}
+        tabIndex={clickable ? 0 : undefined}
+        title={clickable ? openLabel : undefined}
+        onClick={clickable ? onOpen : undefined}
+        onKeyDown={
+          clickable
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOpen?.();
+                }
+              }
+            : undefined
+        }
+        className="flex h-full flex-col gap-2 p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <div className="flex items-start justify-between gap-2">
           <span className="line-clamp-2 text-xs font-medium leading-4 text-muted-foreground">{label}</span>
           <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md", iconClass)} aria-hidden>
@@ -81,6 +105,8 @@ interface StatTilesProps {
 export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const navigate = useAppNavigate();
+  const router = useRouter();
   const loading = isLoading || !stats;
 
   const goalsPct = stats && stats.goalsTotal > 0 ? (stats.goalsMet / stats.goalsTotal) * 100 : 0;
@@ -102,6 +128,8 @@ export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) 
         isLoading={loading}
         value={stats ? fmt.hours(stats.workHours) : null}
         footer={stats && <Trend value={stats.workTrend} />}
+        onOpen={() => navigate({ to: "/projects", tab: "PROJECTS" })}
+        openLabel={t("dashboard.openProjects")}
       />
       <Tile
         label={`${t("dashboard.studyHours")} · ${t("dashboard.last30Days")}`}
@@ -110,6 +138,8 @@ export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) 
         isLoading={loading}
         value={stats ? fmt.hours(stats.studyHours) : null}
         footer={stats && <Trend value={stats.studyTrend} />}
+        onOpen={() => navigate({ to: "/projects", tab: "TAGS" })}
+        openLabel={t("dashboard.openTags")}
       />
       <Tile
         label={t("dashboard.streak")}
@@ -118,6 +148,8 @@ export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) 
         isLoading={loading}
         value={stats ? t("dashboard.daysCount", { count: stats.currentStreak }) : null}
         footer={stats && t("dashboard.bestStreakValue", { count: stats.bestStreak })}
+        onOpen={() => router.push("/goals")}
+        openLabel={t("dashboard.openGoals")}
       />
       <Tile
         label={`${t("dashboard.goalsMet")} · ${t("dashboard.thisWeek")}`}
@@ -130,6 +162,8 @@ export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) 
             : <span className="text-base font-medium text-muted-foreground">{t("dashboard.noGoalsThisWeek")}</span>
         }
         footer={stats && stats.goalsTotal > 0 && <Progress value={goalsPct} className="mt-1.5 h-1.5" aria-label={t("dashboard.goalsMet")} />}
+        onOpen={() => router.push("/goals")}
+        openLabel={t("dashboard.openGoals")}
       />
     </div>
   );
