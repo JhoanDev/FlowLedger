@@ -139,19 +139,24 @@ export function usePomodoroTimer({
     else remainingMsRef.current = work * 1000;
   }, []);
 
-  const finish = useCallback(() => {
-    sync();
+  /** Focus seconds so far: finished pomodoros + elapsed part of the current one. */
+  const workSecondsSoFar = useCallback(() => {
     const remainingMs =
       phaseEndsAtRef.current !== null ? Math.max(0, phaseEndsAtRef.current - Date.now()) : remainingMsRef.current;
-    phaseEndsAtRef.current = null;
-    setIsActive(false);
-
     let total = accumulatedRef.current;
     if (phaseRef.current === "WORK") {
       total += Math.round(configRef.current.workSeconds - remainingMs / 1000);
     }
+    return Math.max(0, total);
+  }, []);
+
+  const finish = useCallback(() => {
+    sync();
+    const total = workSecondsSoFar();
+    phaseEndsAtRef.current = null;
+    setIsActive(false);
     onFinishRef.current(Math.max(1, total));
-  }, [sync]);
+  }, [sync, workSecondsSoFar]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -181,5 +186,6 @@ export function usePomodoroTimer({
     resume,
     skipBreak,
     finish,
+    getWorkSeconds: workSecondsSoFar,
   };
 }

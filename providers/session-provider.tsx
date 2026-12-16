@@ -1,11 +1,28 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSessionTimer } from "@/hooks/use-session-timer";
 import { usePomodoroTimer, type PomodoroConfig } from "@/hooks/use-pomodoro-timer";
 import { useSettings } from "@/providers/settings-provider";
-import type { PomodoroPhase, SessionStartConfig } from "@/types";
+import { useToast } from "@/providers/toast-provider";
+import { SessionRecoveryDialog } from "@/components/activity/session-recovery-dialog";
+import {
+  cancelSession,
+  completeSession,
+  getOpenSession,
+  saveManualSession,
+  startSession,
+  updateSessionProgress,
+} from "@/services/sessions";
+import type {
+  OpenSessionStatus,
+  PomodoroPhase,
+  SessionReviewData,
+  SessionStartConfig,
+  SessionWithRelations,
+} from "@/types";
 
 /**
  * The running session lives here (root layout), not in the Session page:
@@ -13,7 +30,15 @@ import type { PomodoroPhase, SessionStartConfig } from "@/types";
  * a mini-timer. Two contexts keep re-renders cheap: `useActiveSession`
  * (state, config, actions — changes rarely) and `useSessionClock` (ticks
  * every second — only the timer displays subscribe to it).
+ *
+ * Persistence: the session is written as ACTIVE when the timer starts,
+ * checkpointed while it runs, and closed by the review (COMPLETED) or a
+ * discard (CANCELLED). A session left open by a crash or by closing the app
+ * is offered for recovery on the next launch.
  */
+
+/** Checkpoint cadence while the timer runs (bounds the loss on a crash). */
+const CHECKPOINT_MS = 30_000;
 
 export type SessionState = "IDLE" | "ACTIVE" | "REVIEW";
 
@@ -38,8 +63,10 @@ interface ActiveSessionValue {
   /** Stops the timer and moves to the review step. */
   end: () => void;
   skipBreak: () => void;
-  /** Back to IDLE, after the review was saved or discarded. */
-  reset: () => void;
+  /** Saves the review and closes the session. Rejects on failure (caller shows it). */
+  save: (review: SessionReviewData) => Promise<void>;
+  /** Drops the session. Rejects on failure (caller shows it). */
+  discard: () => Promise<void>;
 }
 
 interface SessionClockValue {
@@ -78,6 +105,8 @@ function pomodoroConfigOf(config: SessionStartConfig): PomodoroConfig {
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const { settings } = useSettings();
+  const toast = useToast();
+  const router = useRouter();
 
   const [state, setState] = React.useState<SessionState>("IDLE");
   const [config, setConfig] = React.useState<SessionStartConfig | null>(null);
@@ -85,12 +114,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [startedAt, setStartedAt] = React.useState<Date | null>(null);
   const [finishedAt, setFinishedAt] = React.useState<Date | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = React.useState<number | null>(null);
+  /** Row id once the start was persisted (null while pending or if it failed). */
+  const [sessionId, setSessionId] = React.useState<number | null>(null);
+  const sessionIdRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    sessionIdRef.current = sessionId;
+  }, [sessionId]);
+  /** Bumped on every start/reset: a start that resolves late knows it is stale. */
+  const startToken = React.useRef(0);
+  const [recovered, setRecovered] = React.useState<SessionWithRelations | null>(null);
 
-  const handleFinished = React.useCallback((secs: number) => {
-    setElapsedSeconds(secs);
-    setFinishedAt(new Date());
-    setState("REVIEW");
+  const checkpoint = React.useCallback((status: OpenSessionStatus, durationSeconds: number) => {
+    const id = sessionIdRef.current;
+    if (id === null) return;
+    updateSessionProgress(id, status, durationSeconds).catch((err) =>
+      console.warn("Session checkpoint failed:", err)
+    );
   }, []);
+
+  const handleFinished = React.useCallback(
+    (secs: number) => {
+      setElapsedSeconds(secs);
+      setFinishedAt(new Date());
+      setState("REVIEW");
+      checkpoint("PAUSED", secs); // the final duration survives a crash during the review
+    },
+    [checkpoint]
+  );
 
   const isPomodoro = config?.timerMode === "POMODORO";
   const pomodoroConfig = React.useMemo(() => (config ? pomodoroConfigOf(config) : DEFAULT_POMODORO), [config]);
@@ -98,21 +148,65 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const progressive = useSessionTimer({ mode: "PROGRESSIVE" });
   const pomodoro = usePomodoroTimer({ ...pomodoroConfig, onFinish: handleFinished });
 
-  const { start: startProgressive, pause: pauseProgressive, resume: resumeProgressive, stop: stopProgressive, getElapsedSeconds } = progressive;
-  const { start: startPomodoro, pause: pausePomodoro, resume: resumePomodoro, finish: finishPomodoro, skipBreak: skipPomodoroBreak } = pomodoro;
+  const {
+    start: startProgressive,
+    pause: pauseProgressive,
+    resume: resumeProgressive,
+    stop: stopProgressive,
+    restore: restoreProgressive,
+    getElapsedSeconds,
+  } = progressive;
+  const {
+    start: startPomodoro,
+    pause: pausePomodoro,
+    resume: resumePomodoro,
+    finish: finishPomodoro,
+    skipBreak: skipPomodoroBreak,
+    getWorkSeconds,
+  } = pomodoro;
 
   const start = React.useCallback(
     (next: SessionStartConfig, nextLabel?: SessionLabel | null) => {
+      const now = new Date();
       setConfig(next);
       setLabel(nextLabel ?? null);
-      setStartedAt(new Date());
+      setStartedAt(now);
       setFinishedAt(null);
       setElapsedSeconds(null);
+      setSessionId(null);
       setState("ACTIVE");
       if (next.timerMode === "POMODORO") startPomodoro(pomodoroConfigOf(next));
       else startProgressive();
+
+      const token = ++startToken.current;
+      startSession(
+        {
+          type: next.type,
+          projectId: next.projectId,
+          timerMode: next.timerMode,
+          status: "ACTIVE",
+          plannedDurationSeconds: next.plannedDurationSeconds,
+          durationSeconds: 0,
+          startedAt: now.toISOString(),
+          finishedAt: null,
+          rating: null,
+          notes: "",
+        },
+        next.tagIds
+      )
+        .then((row) => {
+          if (token === startToken.current) setSessionId(row.id);
+          // Ended/discarded before the row existed: don't leave it open.
+          else cancelSession(row.id).catch((err) => console.warn("Failed to cancel a stale session:", err));
+        })
+        .catch((err) => {
+          console.error("Failed to persist the session start:", err);
+          if (token === startToken.current) {
+            toast.error(t("session.persistFailed"), t("session.persistFailedDesc"));
+          }
+        });
     },
-    [startPomodoro, startProgressive]
+    [startPomodoro, startProgressive, toast, t]
   );
 
   const pause = React.useCallback(
@@ -135,7 +229,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [isPomodoro, finishPomodoro, getElapsedSeconds, stopProgressive, handleFinished]);
 
   const reset = React.useCallback(() => {
+    startToken.current++;
     stopProgressive();
+    setSessionId(null);
     setState("IDLE");
     setConfig(null);
     setLabel(null);
@@ -192,10 +288,137 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const toggle = React.useCallback(() => (running ? pause() : resume()), [running, pause, resume]);
   const skipBreak = skipPomodoroBreak;
 
-  const session = React.useMemo<ActiveSessionValue>(
-    () => ({ state, config, label, startedAt, finishedAt, elapsedSeconds, start, pause, resume, toggle, end, skipBreak, reset }),
-    [state, config, label, startedAt, finishedAt, elapsedSeconds, start, pause, resume, toggle, end, skipBreak, reset]
+  const save = React.useCallback(
+    async (review: SessionReviewData) => {
+      if (!config || !startedAt) {
+        reset();
+        return;
+      }
+      const end = finishedAt ?? new Date();
+      const durationSeconds =
+        elapsedSeconds ?? Math.max(1, Math.round((end.getTime() - startedAt.getTime()) / 1000));
+      const id = sessionIdRef.current;
+      if (id !== null) {
+        await completeSession(id, {
+          durationSeconds,
+          finishedAt: end.toISOString(),
+          rating: review.rating,
+          notes: review.notes || "",
+        });
+      } else {
+        // The start was never persisted: insert the finished session now.
+        await saveManualSession(
+          {
+            type: config.type,
+            projectId: config.projectId || null,
+            timerMode: config.timerMode,
+            status: "COMPLETED",
+            plannedDurationSeconds: config.plannedDurationSeconds || null,
+            durationSeconds,
+            startedAt: startedAt.toISOString(),
+            finishedAt: end.toISOString(),
+            rating: review.rating,
+            notes: review.notes || "",
+          },
+          config.tagIds
+        );
+      }
+      reset();
+    },
+    [config, startedAt, finishedAt, elapsedSeconds, reset]
   );
+
+  const discard = React.useCallback(async () => {
+    const id = sessionIdRef.current;
+    if (id !== null) await cancelSession(id);
+    reset();
+  }, [reset]);
+
+  const session = React.useMemo<ActiveSessionValue>(
+    () => ({ state, config, label, startedAt, finishedAt, elapsedSeconds, start, pause, resume, toggle, end, skipBreak, save, discard }),
+    [state, config, label, startedAt, finishedAt, elapsedSeconds, start, pause, resume, toggle, end, skipBreak, save, discard]
+  );
+
+  // ── Persistence while running ──
+  const currentDuration = React.useCallback(
+    () => (isPomodoro ? getWorkSeconds() : getElapsedSeconds()),
+    [isPomodoro, getWorkSeconds, getElapsedSeconds]
+  );
+  React.useEffect(() => {
+    if (state !== "ACTIVE" || sessionId === null) return;
+    // Pause/resume (and the row becoming available) are checkpoints too.
+    checkpoint(running ? "ACTIVE" : "PAUSED", currentDuration());
+    if (!running) return;
+    const interval = setInterval(() => checkpoint("ACTIVE", currentDuration()), CHECKPOINT_MS);
+    // Minimizing is often the last thing before closing the app.
+    const onHidden = () => document.visibilityState === "hidden" && checkpoint("ACTIVE", currentDuration());
+    document.addEventListener("visibilitychange", onHidden);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onHidden);
+    };
+  }, [state, sessionId, running, checkpoint, currentDuration]);
+
+  // ── Recovery of a session left open (app closed or crashed) ──
+  React.useEffect(() => {
+    let alive = true;
+    getOpenSession()
+      .then((open) => {
+        if (alive && open) setRecovered(open);
+      })
+      .catch((err) => console.error("Failed to check for an unfinished session:", err));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const adoptRecovered = React.useCallback((open: SessionWithRelations) => {
+    const tagIds = open.tags.map((tag) => tag.id);
+    const named = open.project ?? open.tags[0];
+    startToken.current++;
+    setConfig({
+      type: open.type,
+      timerMode: open.timerMode,
+      plannedDurationSeconds: open.plannedDurationSeconds,
+      projectId: open.projectId,
+      tagIds,
+    });
+    setLabel(named ? { name: named.name, color: named.color } : null);
+    setStartedAt(new Date(open.startedAt));
+    setSessionId(open.id);
+    setRecovered(null);
+  }, []);
+
+  const resumeRecovered = React.useCallback(() => {
+    if (!recovered) return;
+    adoptRecovered(recovered);
+    setFinishedAt(null);
+    setElapsedSeconds(null);
+    setState("ACTIVE");
+    restoreProgressive(recovered.durationSeconds); // starts paused
+    router.push("/session");
+  }, [recovered, adoptRecovered, restoreProgressive, router]);
+
+  const reviewRecovered = React.useCallback(() => {
+    if (!recovered) return;
+    const secs = Math.max(1, recovered.durationSeconds);
+    adoptRecovered(recovered);
+    setElapsedSeconds(secs);
+    setFinishedAt(new Date(new Date(recovered.startedAt).getTime() + secs * 1000));
+    setState("REVIEW");
+    router.push("/session");
+  }, [recovered, adoptRecovered, router]);
+
+  const discardRecovered = React.useCallback(async () => {
+    if (!recovered) return;
+    try {
+      await cancelSession(recovered.id);
+      setRecovered(null);
+      toast.info(t("session.discarded"));
+    } catch (err) {
+      toast.error(t("session.discardFailed"), err instanceof Error ? err.message : undefined);
+    }
+  }, [recovered, toast, t]);
 
   // Window/tab title shows the timer on every screen while a session runs.
   const originalTitle = React.useRef<string | null>(null);
@@ -228,7 +451,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ActiveSessionContext.Provider value={session}>
-      <SessionClockContext.Provider value={clock}>{children}</SessionClockContext.Provider>
+      <SessionClockContext.Provider value={clock}>
+        {children}
+        <SessionRecoveryDialog
+          session={recovered}
+          onResume={resumeRecovered}
+          onReview={reviewRecovered}
+          onDiscard={discardRecovered}
+        />
+      </SessionClockContext.Provider>
     </ActiveSessionContext.Provider>
   );
 }

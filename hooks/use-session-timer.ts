@@ -90,6 +90,15 @@ export function useSessionTimer({
     setIsPaused(false);
   }, []);
 
+  /** Continues a recovered session: `elapsed` already counted, starts paused. */
+  const restore = useCallback((elapsed: number) => {
+    runStartRef.current = null;
+    accumulatedRef.current = Math.max(0, elapsed) * 1000;
+    setSeconds(Math.max(0, elapsed));
+    setIsActive(true);
+    setIsPaused(true);
+  }, []);
+
   const stop = useCallback(() => {
     runStartRef.current = null;
     accumulatedRef.current = 0;
@@ -115,6 +124,7 @@ export function useSessionTimer({
     pause,
     resume,
     stop,
+    restore,
     /** Exact elapsed seconds right now (the `seconds` state can lag by one sync). */
     getElapsedSeconds: elapsedSeconds,
   };

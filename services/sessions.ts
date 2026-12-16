@@ -1,4 +1,11 @@
-import type { Session, SessionReviewData, SessionWithRelations, TodayStats } from "@/types";
+import type {
+  CompleteSessionInput,
+  OpenSessionStatus,
+  Session,
+  SessionReviewData,
+  SessionWithRelations,
+  TodayStats,
+} from "@/types";
 import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockSessions, mockSessionTags } from "@/mocks/sessions";
 import { mockProjects } from "@/mocks/projects";
@@ -113,4 +120,74 @@ export async function getTodayStats(): Promise<TodayStats> {
     totalSeconds,
     avgSeconds: todaySessions.length > 0 ? Math.round(totalSeconds / todaySessions.length) : 0,
   };
+}
+
+// ─── Open session lifecycle (persisted while the timer runs) ────────────────
+
+/** Persists the session as ACTIVE (with its tags) when the timer starts. */
+export async function startSession(
+  session: Omit<Session, "id" | "createdAt">,
+  tagIds: number[]
+): Promise<Session> {
+  if (isTauri()) return invokeTauri<Session>("start_session", { session, tagIds });
+
+  await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+  const open: Session = {
+    ...session,
+    status: "ACTIVE",
+    durationSeconds: 0,
+    finishedAt: null,
+    rating: null,
+    notes: "",
+    id: nextId++,
+    createdAt: new Date().toISOString(),
+  };
+  mockSessions.push(open);
+  for (const tagId of tagIds) mockSessionTags.push({ sessionId: open.id, tagId });
+  return open;
+}
+
+/** Checkpoint: status and elapsed seconds of an open session. */
+export async function updateSessionProgress(
+  sessionId: number,
+  status: OpenSessionStatus,
+  durationSeconds: number
+): Promise<void> {
+  if (isTauri()) return invokeTauri<void>("update_session_progress", { sessionId, status, durationSeconds });
+
+  const session = mockSessions.find((s) => s.id === sessionId);
+  if (session) {
+    session.status = status;
+    session.durationSeconds = durationSeconds;
+  }
+}
+
+/** Closes an open session with the review (status → COMPLETED). */
+export async function completeSession(sessionId: number, input: CompleteSessionInput): Promise<Session> {
+  if (isTauri()) return invokeTauri<Session>("complete_session", { sessionId, input });
+
+  await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+  const session = mockSessions.find((s) => s.id === sessionId);
+  if (!session) throw new Error(`Session ${sessionId} not found`);
+  Object.assign(session, { ...input, status: "COMPLETED" as const });
+  return { ...session };
+}
+
+/** Discards an open session (status → CANCELLED). */
+export async function cancelSession(sessionId: number): Promise<void> {
+  if (isTauri()) return invokeTauri<void>("cancel_session", { sessionId });
+
+  await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+  const session = mockSessions.find((s) => s.id === sessionId);
+  if (session) session.status = "CANCELLED";
+}
+
+/** Most recent session left open (the app was closed while it ran). */
+export async function getOpenSession(): Promise<SessionWithRelations | null> {
+  if (isTauri()) return invokeTauri<SessionWithRelations | null>("get_open_session");
+
+  const open = [...mockSessions]
+    .filter((s) => s.status === "ACTIVE" || s.status === "PAUSED")
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+  return open ? getSessionWithRelations(open.id) : null;
 }

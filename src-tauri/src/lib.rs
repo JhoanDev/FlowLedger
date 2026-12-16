@@ -41,6 +41,11 @@ pub fn run() {
             commands::sessions::save_manual_session,
             commands::sessions::get_today_stats,
             commands::sessions::delete_session,
+            commands::sessions::start_session,
+            commands::sessions::update_session_progress,
+            commands::sessions::complete_session,
+            commands::sessions::cancel_session,
+            commands::sessions::get_open_session,
             // Goals
             commands::goals::get_weekly_goals,
             commands::goals::create_weekly_goal,

@@ -2,7 +2,8 @@ use tauri::State;
 
 use crate::database::DbPool;
 use crate::models::{
-    Session, SessionProjectRef, SessionTagRef, SessionWithRelations, TodayStats,
+    CompleteSessionInput, SaveSessionInput, Session, SessionProjectRef, SessionTagRef,
+    SessionWithRelations, TodayStats,
 };
 
 fn row_to_session(row: &rusqlite::Row) -> rusqlite::Result<Session> {
@@ -146,35 +147,10 @@ fn delete_session_inner(conn: &rusqlite::Connection, session_id: i64) -> Result<
     Ok(())
 }
 
-// ─── Tauri Commands (thin wrappers) ──────────────────────────────────────────
-
-#[tauri::command(async)]
-pub fn save_session(
-    db: State<'_, DbPool>,
-    session: crate::models::session::SaveSessionInput,
-) -> Result<Session, String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-    insert_session_inner(&conn, &session)
-}
-
-#[tauri::command(async)]
-pub fn save_session_review(
-    db: State<'_, DbPool>,
-    session_id: i64,
-    rating: i64,
-    notes: String,
-) -> Result<(), String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-    update_session_review_inner(&conn, session_id, rating, &notes)
-}
-
-#[tauri::command(async)]
-pub fn get_session(
-    db: State<'_, DbPool>,
+fn get_session_inner(
+    conn: &rusqlite::Connection,
     session_id: i64,
 ) -> Result<Option<SessionWithRelations>, String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-
     let sql = format!("SELECT {} FROM sessions WHERE id = ?1", SESSION_COLUMNS);
     let mut stmt = conn.prepare(&sql).map_err(|e| format!("Query error: {}", e))?;
 
@@ -232,6 +208,165 @@ pub fn get_session(
     }))
 }
 
+// ─── Open session lifecycle (persisted while the timer runs) ────────────────
+
+const OPEN_STATUSES: &str = "('ACTIVE', 'PAUSED')";
+
+/// Inserts the session as ACTIVE (with its tags) the moment the timer starts,
+/// so closing or crashing the app does not lose it. Atomic: all or nothing.
+fn start_session_inner(
+    conn: &rusqlite::Connection,
+    session: &SaveSessionInput,
+    tag_ids: &[i64],
+) -> Result<Session, String> {
+    let open = SaveSessionInput {
+        session_type: session.session_type.clone(),
+        project_id: session.project_id,
+        timer_mode: session.timer_mode.clone(),
+        status: "ACTIVE".to_string(),
+        planned_duration_seconds: session.planned_duration_seconds,
+        duration_seconds: 0,
+        started_at: session.started_at.clone(),
+        finished_at: None,
+        rating: None,
+        notes: String::new(),
+    };
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Transaction error: {}", e))?;
+    let created = insert_manual_session_inner(&tx, &open, tag_ids)?;
+    tx.commit().map_err(|e| format!("Commit error: {}", e))?;
+    Ok(created)
+}
+
+/// Checkpoint of an open session: status (ACTIVE/PAUSED) and elapsed seconds.
+fn update_session_progress_inner(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    status: &str,
+    duration_seconds: i64,
+) -> Result<(), String> {
+    if status != "ACTIVE" && status != "PAUSED" {
+        return Err(format!("Invalid progress status: {}", status));
+    }
+    if duration_seconds < 0 {
+        return Err("Duration cannot be negative".to_string());
+    }
+    let sql = format!(
+        "UPDATE sessions SET status = ?1, duration_seconds = ?2 WHERE id = ?3 AND status IN {}",
+        OPEN_STATUSES
+    );
+    let affected = conn
+        .execute(&sql, rusqlite::params![status, duration_seconds, session_id])
+        .map_err(|e| format!("Update error: {}", e))?;
+    if affected == 0 {
+        return Err(format!("Session {} is not open", session_id));
+    }
+    Ok(())
+}
+
+/// Closes an open session with the review data (status → COMPLETED).
+fn complete_session_inner(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    input: &CompleteSessionInput,
+) -> Result<Session, String> {
+    if input.duration_seconds < 1 {
+        return Err("Duration must be at least 1 second".to_string());
+    }
+    let sql = format!(
+        "UPDATE sessions
+         SET status = 'COMPLETED', duration_seconds = ?1, finished_at = ?2, rating = ?3, notes = ?4
+         WHERE id = ?5 AND status IN {}",
+        OPEN_STATUSES
+    );
+    let affected = conn
+        .execute(
+            &sql,
+            rusqlite::params![
+                input.duration_seconds,
+                input.finished_at,
+                input.rating,
+                input.notes,
+                session_id
+            ],
+        )
+        .map_err(|e| format!("Update error: {}", e))?;
+    if affected == 0 {
+        return Err(format!("Session {} is not open", session_id));
+    }
+
+    let sql = format!("SELECT {} FROM sessions WHERE id = ?1", SESSION_COLUMNS);
+    let mut stmt = conn.prepare(&sql).map_err(|e| format!("Query error: {}", e))?;
+    stmt.query_row(rusqlite::params![session_id], row_to_session)
+        .map_err(|e| format!("Fetch error: {}", e))
+}
+
+/// Discards an open session (status → CANCELLED; stats only count COMPLETED).
+fn cancel_session_inner(conn: &rusqlite::Connection, session_id: i64) -> Result<(), String> {
+    let sql = format!(
+        "UPDATE sessions SET status = 'CANCELLED' WHERE id = ?1 AND status IN {}",
+        OPEN_STATUSES
+    );
+    let affected = conn
+        .execute(&sql, rusqlite::params![session_id])
+        .map_err(|e| format!("Update error: {}", e))?;
+    if affected == 0 {
+        return Err(format!("Session {} is not open", session_id));
+    }
+    Ok(())
+}
+
+/// Most recent session left open (app closed or crashed while it ran).
+fn get_open_session_inner(
+    conn: &rusqlite::Connection,
+) -> Result<Option<SessionWithRelations>, String> {
+    let sql = format!(
+        "SELECT id FROM sessions WHERE status IN {} ORDER BY started_at DESC, id DESC LIMIT 1",
+        OPEN_STATUSES
+    );
+    let id: Option<i64> = match conn.query_row(&sql, [], |row| row.get(0)) {
+        Ok(id) => Some(id),
+        Err(rusqlite::Error::QueryReturnedNoRows) => None,
+        Err(e) => return Err(format!("Query error: {}", e)),
+    };
+    match id {
+        Some(id) => get_session_inner(conn, id),
+        None => Ok(None),
+    }
+}
+
+// ─── Tauri Commands (thin wrappers) ──────────────────────────────────────────
+
+#[tauri::command(async)]
+pub fn save_session(
+    db: State<'_, DbPool>,
+    session: crate::models::session::SaveSessionInput,
+) -> Result<Session, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    insert_session_inner(&conn, &session)
+}
+
+#[tauri::command(async)]
+pub fn save_session_review(
+    db: State<'_, DbPool>,
+    session_id: i64,
+    rating: i64,
+    notes: String,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    update_session_review_inner(&conn, session_id, rating, &notes)
+}
+
+#[tauri::command(async)]
+pub fn get_session(
+    db: State<'_, DbPool>,
+    session_id: i64,
+) -> Result<Option<SessionWithRelations>, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    get_session_inner(&conn, session_id)
+}
+
 #[tauri::command(async)]
 pub fn save_manual_session(
     db: State<'_, DbPool>,
@@ -272,6 +407,49 @@ pub fn get_today_stats(db: State<'_, DbPool>) -> Result<TodayStats, String> {
 pub fn delete_session(db: State<'_, DbPool>, session_id: i64) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     delete_session_inner(&conn, session_id)
+}
+
+#[tauri::command(async)]
+pub fn start_session(
+    db: State<'_, DbPool>,
+    session: SaveSessionInput,
+    tag_ids: Vec<i64>,
+) -> Result<Session, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    start_session_inner(&conn, &session, &tag_ids)
+}
+
+#[tauri::command(async)]
+pub fn update_session_progress(
+    db: State<'_, DbPool>,
+    session_id: i64,
+    status: String,
+    duration_seconds: i64,
+) -> Result<(), String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    update_session_progress_inner(&conn, session_id, &status, duration_seconds)
+}
+
+#[tauri::command(async)]
+pub fn complete_session(
+    db: State<'_, DbPool>,
+    session_id: i64,
+    input: CompleteSessionInput,
+) -> Result<Session, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    complete_session_inner(&conn, session_id, &input)
+}
+
+#[tauri::command(async)]
+pub fn cancel_session(db: State<'_, DbPool>, session_id: i64) -> Result<(), String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    cancel_session_inner(&conn, session_id)
+}
+
+#[tauri::command(async)]
+pub fn get_open_session(db: State<'_, DbPool>) -> Result<Option<SessionWithRelations>, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    get_open_session_inner(&conn)
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -727,5 +905,169 @@ mod tests {
         conn.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
         conn.execute_batch(migrations::CREATE_TABLES).unwrap();
         conn.execute_batch(migrations::CREATE_TABLES).unwrap();
+    }
+
+    // ── RF-S08: Sessão em andamento persistida e recuperável ─────────────────
+
+    fn status_of(conn: &Connection, id: i64) -> String {
+        conn.query_row("SELECT status FROM sessions WHERE id = ?1", rusqlite::params![id], |r| r.get(0))
+            .unwrap()
+    }
+
+    fn review(duration: i64) -> CompleteSessionInput {
+        CompleteSessionInput {
+            duration_seconds: duration,
+            finished_at: "2024-06-01T11:00:00".into(),
+            rating: Some(4),
+            notes: "foco bom".into(),
+        }
+    }
+
+    #[test]
+    fn tc_s08_01_start_grava_sessao_active_com_tags() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        assert_eq!(s.status, "ACTIVE");
+        assert_eq!(s.duration_seconds, 0);
+        assert!(s.finished_at.is_none());
+        let tags: i64 = conn
+            .query_row("SELECT COUNT(*) FROM session_tags WHERE session_id = ?1", rusqlite::params![s.id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(tags, 1);
+    }
+
+    #[test]
+    fn tc_s08_02_start_ignora_status_duracao_e_review_enviados() {
+        let conn = setup();
+        let pid = insert_project(&conn, "Backend");
+        let mut input = work_input(Some(pid));
+        input.status = "COMPLETED".into();
+        input.duration_seconds = 500;
+        input.rating = Some(5);
+        input.finished_at = Some("2024-06-01T11:00:00".into());
+        let s = start_session_inner(&conn, &input, &[]).unwrap();
+        assert_eq!(s.status, "ACTIVE");
+        assert_eq!(s.duration_seconds, 0);
+        assert_eq!(s.rating, None);
+        assert!(s.finished_at.is_none());
+    }
+
+    #[test]
+    fn tc_s08_03_start_mantem_regras_de_negocio() {
+        let conn = setup();
+        assert!(start_session_inner(&conn, &work_input(None), &[]).is_err(), "WORK sem projeto");
+        assert!(start_session_inner(&conn, &study_input(), &[]).is_err(), "STUDY sem tag");
+    }
+
+    #[test]
+    fn tc_s08_04_start_com_tag_inexistente_nao_deixa_sessao_orfa() {
+        let conn = setup();
+        assert!(start_session_inner(&conn, &study_input(), &[999]).is_err());
+        let count: i64 = conn.query_row("SELECT COUNT(*) FROM sessions", [], |r| r.get(0)).unwrap();
+        assert_eq!(count, 0, "a transação deve desfazer o INSERT da sessão");
+    }
+
+    #[test]
+    fn tc_s08_05_progress_atualiza_status_e_duracao() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        update_session_progress_inner(&conn, s.id, "PAUSED", 300).unwrap();
+        let (status, dur): (String, i64) = conn
+            .query_row("SELECT status, duration_seconds FROM sessions WHERE id = ?1", rusqlite::params![s.id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((status.as_str(), dur), ("PAUSED", 300));
+        update_session_progress_inner(&conn, s.id, "ACTIVE", 330).unwrap();
+        assert_eq!(status_of(&conn, s.id), "ACTIVE");
+    }
+
+    #[test]
+    fn tc_s08_06_progress_status_ou_duracao_invalidos_err() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        assert!(update_session_progress_inner(&conn, s.id, "COMPLETED", 10).is_err());
+        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", -1).is_err());
+        assert!(update_session_progress_inner(&conn, 999, "ACTIVE", 10).is_err(), "sessão inexistente");
+    }
+
+    #[test]
+    fn tc_s08_07_complete_fecha_sessao_com_review() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        let done = complete_session_inner(&conn, s.id, &review(3600)).unwrap();
+        assert_eq!(done.status, "COMPLETED");
+        assert_eq!(done.duration_seconds, 3600);
+        assert_eq!(done.rating, Some(4));
+        assert_eq!(done.notes, "foco bom");
+        assert_eq!(done.finished_at.as_deref(), Some("2024-06-01T11:00:00"));
+    }
+
+    #[test]
+    fn tc_s08_08_sessao_fechada_nao_aceita_progresso_complete_ou_cancel() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        complete_session_inner(&conn, s.id, &review(60)).unwrap();
+        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", 10).is_err());
+        assert!(complete_session_inner(&conn, s.id, &review(60)).is_err());
+        assert!(cancel_session_inner(&conn, s.id).is_err());
+    }
+
+    #[test]
+    fn tc_s08_09_complete_duracao_zero_err() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        assert!(complete_session_inner(&conn, s.id, &review(0)).is_err());
+        assert_eq!(status_of(&conn, s.id), "ACTIVE");
+    }
+
+    #[test]
+    fn tc_s08_10_cancel_marca_cancelled_e_nao_conta_nas_stats() {
+        let conn = setup();
+        let tid = insert_tag(&conn, "Rust");
+        let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        update_session_progress_inner(&conn, s.id, "PAUSED", 900).unwrap();
+        cancel_session_inner(&conn, s.id).unwrap();
+        assert_eq!(status_of(&conn, s.id), "CANCELLED");
+        let completed: i64 = conn
+            .query_row("SELECT COUNT(*) FROM sessions WHERE status = 'COMPLETED'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(completed, 0);
+    }
+
+    #[test]
+    fn tc_s08_11_get_open_retorna_a_mais_recente_com_relacoes() {
+        let conn = setup();
+        let pid = insert_project(&conn, "Backend");
+        let tid = insert_tag(&conn, "Rust");
+        let mut older = work_input(Some(pid));
+        older.started_at = "2024-06-01T08:00:00".into();
+        start_session_inner(&conn, &older, &[]).unwrap();
+        let mut newer = work_input(Some(pid));
+        newer.started_at = "2024-06-01T09:00:00".into();
+        let latest = start_session_inner(&conn, &newer, &[tid]).unwrap();
+
+        let open = get_open_session_inner(&conn).unwrap().unwrap();
+        assert_eq!(open.session.id, latest.id);
+        assert_eq!(open.project.as_ref().map(|p| p.name.as_str()), Some("Backend"));
+        assert_eq!(open.tags.len(), 1);
+    }
+
+    #[test]
+    fn tc_s08_12_get_open_ignora_sessoes_fechadas() {
+        let conn = setup();
+        assert!(get_open_session_inner(&conn).unwrap().is_none(), "banco vazio");
+        let tid = insert_tag(&conn, "Rust");
+        let a = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        let b = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
+        complete_session_inner(&conn, a.id, &review(60)).unwrap();
+        cancel_session_inner(&conn, b.id).unwrap();
+        assert!(get_open_session_inner(&conn).unwrap().is_none());
     }
 }

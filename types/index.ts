@@ -93,6 +93,17 @@ export interface SessionReviewData {
   notes: string;
 }
 
+/** Closes a session that was persisted when its timer started. */
+export interface CompleteSessionInput {
+  durationSeconds: number;
+  finishedAt: string;
+  rating: number | null;
+  notes: string;
+}
+
+/** Checkpoint status of a session that is still open. */
+export type OpenSessionStatus = "ACTIVE" | "PAUSED";
+
 export interface SessionStartConfig {
   type: SessionType;
   timerMode: TimerMode;

@@ -21,11 +21,10 @@ import { useAsync } from "@/hooks/use-async";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useActiveSession } from "@/providers/session-provider";
 import { useToast } from "@/providers/toast-provider";
-import { saveManualSession } from "@/services/sessions";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import { consumeSessionIntent, subscribeSessionIntent, type SessionIntent } from "@/lib/session-intent";
-import type { SessionStartConfig, SessionReviewData, Session, SessionType } from "@/types";
+import type { SessionStartConfig, SessionReviewData, SessionType } from "@/types";
 
 type ActivePanel = "config" | "manual";
 
@@ -134,30 +133,9 @@ export default function SessionPage() {
       : Math.max(1, Math.round((end.getTime() - (startedAt?.getTime() ?? end.getTime())) / 1000));
 
   const handleReviewSaved = async (data: SessionReviewData) => {
-    if (!sessionConfig || !startedAt) {
-      session.reset();
-      router.push("/");
-      return;
-    }
-
-    const finalFinishedAt = finishedAt || new Date();
-    const sessionPayload: Omit<Session, "id" | "createdAt"> = {
-      type: sessionConfig.type,
-      projectId: sessionConfig.projectId || null,
-      timerMode: sessionConfig.timerMode,
-      status: "COMPLETED",
-      plannedDurationSeconds: sessionConfig.plannedDurationSeconds || null,
-      durationSeconds: computeDuration(finalFinishedAt),
-      startedAt: startedAt.toISOString(),
-      finishedAt: finalFinishedAt.toISOString(),
-      rating: data.rating,
-      notes: data.notes || "",
-    };
-
     try {
-      await saveManualSession(sessionPayload, sessionConfig.tagIds);
+      await session.save(data);
       toast.success(t("toast.sessionSaved"));
-      session.reset();
       router.push("/");
     } catch (error) {
       // Stay on the review screen so the session isn't lost; the user can retry.
@@ -166,9 +144,14 @@ export default function SessionPage() {
     }
   };
 
-  const handleReviewDiscarded = () => {
-    session.reset();
-    toast.info(t("session.discarded"));
+  const handleReviewDiscarded = async () => {
+    try {
+      await session.discard();
+      toast.info(t("session.discarded"));
+    } catch (error) {
+      toast.error(t("session.discardFailed"), error instanceof Error ? error.message : undefined);
+      throw error; // keeps the confirm dialog open
+    }
   };
 
   const themeClass =
