@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { getCalendarDays, type CalendarDay } from "@/services/logbookService";
 import { getActivitiesByDate } from "@/services/dashboard"; // Reuse detailed sessions fetcher
 import type { ActivityEntry } from "@/types";
@@ -7,16 +7,28 @@ import { toLocalISODate } from "@/lib/format";
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** The browser preview's mock data lives in March 2026; the desktop uses the real date. */
+const referenceNow = () => (isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z"));
+const monthOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+
+/** Rendered by the static export (no Tauri there): the client corrects it after hydration. */
+const PRERENDER_MONTH = new Date(Date.UTC(2026, 2, 1));
+
 export function useLogbook() {
-  const [currentMonth, setCurrentMonth] = useState<Date>(() => {
-    const now = isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z");
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  });
+  const [currentMonth, setCurrentMonth] = useState<Date>(PRERENDER_MONTH);
+  const [monthReady, setMonthReady] = useState(false);
+
+  // Picking the month needs isTauri(), which differs between the prerendered
+  // HTML and the client: decide after hydration, before the first paint.
+  useLayoutEffect(() => {
+    setCurrentMonth(monthOf(referenceNow()));
+    setMonthReady(true);
+  }, []);
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
-  const [isLoadingCalendar, setIsLoadingCalendar] = useState(false);
+  const [isLoadingCalendar, setIsLoadingCalendar] = useState(true);
   const [calendarError, setCalendarError] = useState<string | null>(null);
 
   const [selectedActivities, setSelectedActivities] = useState<ActivityEntry[]>([]);
@@ -68,8 +80,8 @@ export function useLogbook() {
 
   // Fetch Calendar Days for the Month
   useEffect(() => {
-    loadMonth(currentMonth);
-  }, [currentMonth, loadMonth]);
+    if (monthReady) loadMonth(currentMonth);
+  }, [currentMonth, monthReady, loadMonth]);
 
   // Fetch Session Activities for Selected Date
   useEffect(() => {
@@ -87,8 +99,8 @@ export function useLogbook() {
   }, []);
 
   const goToToday = useCallback(() => {
-    const now = isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z");
-    setCurrentMonth(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
+    const now = referenceNow();
+    setCurrentMonth(monthOf(now));
     // Local calendar date (toISOString() is UTC and can be off by one near midnight).
     setSelectedDate(isTauri() ? toLocalISODate(now) : now.toISOString().split("T")[0]);
   }, []);
