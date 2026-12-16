@@ -6,6 +6,7 @@ import { Briefcase, PieChart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { ease } from "@/lib/motion";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -14,6 +15,9 @@ import type { DistributionChart } from "@/types";
 interface DistributionChartProps {
   data: DistributionChart | null;
   isLoading: boolean;
+  /** Load failure: replaces the body with an error state. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 const SIZE = 132;
@@ -87,7 +91,7 @@ function Donut({
   );
 }
 
-export function DistributionChartCard({ data, isLoading }: DistributionChartProps) {
+export function DistributionChartCard({ data, isLoading, error, onRetry }: DistributionChartProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const [active, setActive] = React.useState<string | null>(null);
@@ -102,7 +106,9 @@ export function DistributionChartCard({ data, isLoading }: DistributionChartProp
       </CardHeader>
 
       <CardContent className="@container flex min-h-0 flex-1 items-center gap-3 @xs:gap-5">
-        {isLoading || !data ? (
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} className="w-full" />
+        ) : isLoading || !data ? (
           <>
             <div className="shimmer aspect-square w-full max-w-[96px] shrink-0 rounded-full @xs:max-w-[132px]" />
             <div className="flex-1 space-y-2.5">

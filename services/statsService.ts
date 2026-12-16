@@ -1,5 +1,5 @@
 import type { StreakInfo, ConsistencyDay } from "@/types";
-import { invokeTauri } from "@/services/tauri";
+import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockSessions } from "@/mocks/sessions";
 
 const SIMULATED_DELAY = 300;
@@ -76,8 +76,7 @@ function calculateBestStreak(activeDates: string[]): number {
 
 export const statsService = {
   async getCurrentStreak(): Promise<StreakInfo> {
-    const res = await invokeTauri<StreakInfo>("get_streak_info");
-    if (res) return res;
+    if (isTauri()) return invokeTauri<StreakInfo>("get_streak_info");
 
     // Mock Fallback
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
@@ -91,8 +90,7 @@ export const statsService = {
   },
 
   async getConsistencyDays(): Promise<ConsistencyDay[]> {
-    const res = await invokeTauri<ConsistencyDay[]>("get_consistency_days", { days: 30 });
-    if (res) return res;
+    if (isTauri()) return invokeTauri<ConsistencyDay[]>("get_consistency_days", { days: 30 });
 
     // Mock Fallback
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));

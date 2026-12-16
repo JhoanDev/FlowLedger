@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -8,10 +10,12 @@ interface EmptyStateProps {
   action?: React.ReactNode;
   className?: string;
   size?: "sm" | "md";
+  /** danger: tints the icon for error states. */
+  tone?: "default" | "danger";
 }
 
 /** Friendly placeholder for empty lists and unselected panels. */
-export function EmptyState({ icon: Icon, title, description, action, className, size = "md" }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action, className, size = "md", tone = "default" }: EmptyStateProps) {
   return (
     <div
       className={cn(
@@ -23,7 +27,10 @@ export function EmptyState({ icon: Icon, title, description, action, className, 
       {Icon && (
         <div
           className={cn(
-            "flex items-center justify-center rounded-lg border border-border bg-muted/60 text-muted-foreground",
+            "flex items-center justify-center rounded-lg border",
+            tone === "danger"
+              ? "border-destructive/25 bg-destructive-muted text-destructive-muted-foreground"
+              : "border-border bg-muted/60 text-muted-foreground",
             size === "sm" ? "h-9 w-9" : "h-11 w-11"
           )}
         >

@@ -22,6 +22,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { useSettings } from "@/providers/settings-provider";
+import { useToast } from "@/providers/toast-provider";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
@@ -57,6 +58,7 @@ const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "
 export function CommandPalette() {
   const { isOpen, close } = useCommandPalette();
   const { settings, updateSetting } = useSettings();
+  const toast = useToast();
   const router = useRouter();
   const { t } = useTranslation();
   const [query, setQuery] = React.useState("");
@@ -108,14 +110,16 @@ export function CommandPalette() {
         label: t("commandPalette.toggleTheme"),
         icon: isDarkNow() ? Sun : Moon,
         action: () => {
-          updateSetting("theme", isDarkNow() ? "light" : "dark");
+          updateSetting("theme", isDarkNow() ? "light" : "dark").catch((err) =>
+            toast.error(t("toast.settingsFailed"), err instanceof Error ? err.message : undefined)
+          );
           close();
         },
       },
     ];
     // settings?.theme re-evaluates the theme icon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, go, updateSetting, close, settings?.theme]);
+  }, [t, go, updateSetting, close, toast, settings?.theme]);
 
   const filtered = React.useMemo(() => {
     const q = normalize(query.trim());

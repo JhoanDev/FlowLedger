@@ -6,6 +6,7 @@ import { History, Inbox } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { SessionItem, SessionItemSkeleton } from "@/components/sessions/session-item";
 import { duration, ease } from "@/lib/motion";
 import type { ActivityEntry } from "@/types";
@@ -20,6 +21,9 @@ interface RecentActivityProps {
   /** Changes when the list source changes, to cross-fade between lists. */
   listKey?: string;
   onSessionDeleted?: () => void;
+  /** Load failure: replaces the body with an error state. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 export function RecentActivity({
@@ -30,6 +34,8 @@ export function RecentActivity({
   action,
   listKey = "recent",
   onSessionDeleted,
+  error,
+  onRetry,
 }: RecentActivityProps) {
   const { t } = useTranslation();
 
@@ -45,14 +51,16 @@ export function RecentActivity({
       <CardContent className="min-h-0 flex-1 px-2 pt-2 xl:px-3 xl:pt-2 md:overflow-y-auto">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={`${listKey}-${isLoading ? "loading" : "ready"}`}
+            key={`${listKey}-${error ? "error" : isLoading ? "loading" : "ready"}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: duration.fast, ease: ease.out }}
             className="h-full"
           >
-            {isLoading || !data ? (
+            {error ? (
+              <ErrorState message={error} onRetry={onRetry} className="h-full" />
+            ) : isLoading || !data ? (
               <div className="space-y-0.5">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <SessionItemSkeleton key={i} />

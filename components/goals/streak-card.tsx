@@ -3,12 +3,15 @@
 import { Flame, Trophy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import type { StreakInfo } from "@/types";
 
 interface StreakCardProps {
   data: StreakInfo | null;
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 function StreakStat({
@@ -44,7 +47,7 @@ function StreakStat({
   );
 }
 
-export function StreakCard({ data, isLoading }: StreakCardProps) {
+export function StreakCard({ data, isLoading, error, onRetry }: StreakCardProps) {
   const { t } = useTranslation();
   return (
     <Card className="flex h-full flex-col">
@@ -54,6 +57,11 @@ export function StreakCard({ data, isLoading }: StreakCardProps) {
           {t("goals.streak")}
         </CardTitle>
       </CardHeader>
+      {error ? (
+        <CardContent className="flex flex-1 items-center justify-center">
+          <ErrorState message={error} onRetry={onRetry} />
+        </CardContent>
+      ) : (
       <CardContent className="flex flex-1 flex-col gap-3 sm:flex-row">
         <StreakStat
           icon={Flame}
@@ -70,6 +78,7 @@ export function StreakCard({ data, isLoading }: StreakCardProps) {
           isLoading={isLoading || !data}
         />
       </CardContent>
+      )}
     </Card>
   );
 }

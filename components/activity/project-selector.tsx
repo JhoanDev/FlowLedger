@@ -2,17 +2,20 @@
 
 import { useTranslation } from "react-i18next";
 import type { Project } from "@/types";
-import { PillSkeletons, PillsEmpty, SelectablePill } from "./selectable-pill";
+import { PillSkeletons, PillsEmpty, PillsError, SelectablePill } from "./selectable-pill";
 
 interface ProjectSelectorProps {
   value: number | null;
   onChange: (projectId: number | null) => void;
   projects: Project[];
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
-export function ProjectSelector({ value, onChange, projects, isLoading }: ProjectSelectorProps) {
+export function ProjectSelector({ value, onChange, projects, isLoading, error, onRetry }: ProjectSelectorProps) {
   const { t } = useTranslation();
+  if (error) return <PillsError onRetry={onRetry} />;
   if (isLoading) return <PillSkeletons count={4} />;
   if (projects.length === 0) return <PillsEmpty message={t("session.noProjectsYet")} />;
 

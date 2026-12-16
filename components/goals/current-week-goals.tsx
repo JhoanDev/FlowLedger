@@ -14,8 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { SessionTypeToggle } from "@/components/activity/session-type-toggle";
-import { PillsEmpty, SelectablePill } from "@/components/activity/selectable-pill";
+import { PillsEmpty, PillsError, SelectablePill } from "@/components/activity/selectable-pill";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalInput, SessionType, Project, Tag } from "@/types";
 
@@ -24,6 +25,11 @@ interface CurrentWeekGoalsProps {
   projects: Project[];
   tags: Tag[];
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  /** Loading projects/tags for the add form failed. */
+  optionsError?: string | null;
+  onRetryOptions?: () => void;
   onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
   onEdit: (id: number, data: { targetHours?: number }) => Promise<void> | void;
   onRemove: (id: number) => Promise<void> | void;
@@ -34,11 +40,15 @@ interface CurrentWeekGoalsProps {
 function AddGoalForm({
   projects,
   tags,
+  optionsError,
+  onRetryOptions,
   onAdd,
   onClose,
 }: {
   projects: Project[];
   tags: Tag[];
+  optionsError?: string | null;
+  onRetryOptions?: () => void;
   onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -87,7 +97,9 @@ function AddGoalForm({
       />
 
       <Field label={t(type === "WORK" ? "session.project" : "session.tags")}>
-        {options.length === 0 ? (
+        {optionsError ? (
+          <PillsError onRetry={onRetryOptions} />
+        ) : options.length === 0 ? (
           <PillsEmpty message={t(type === "WORK" ? "session.noProjectsYet" : "session.noTagsYet")} />
         ) : (
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("goals.selectTarget")}>
@@ -249,7 +261,19 @@ function GoalRow({
 
 /* ─── Main ──────────────────────────────────────────────────────── */
 
-export function CurrentWeekGoals({ goals, projects, tags, isLoading, onAdd, onEdit, onRemove }: CurrentWeekGoalsProps) {
+export function CurrentWeekGoals({
+  goals,
+  projects,
+  tags,
+  isLoading,
+  error,
+  onRetry,
+  optionsError,
+  onRetryOptions,
+  onAdd,
+  onEdit,
+  onRemove,
+}: CurrentWeekGoalsProps) {
   const { t } = useTranslation();
   const [formOpen, setFormOpen] = React.useState(false);
   const [toRemove, setToRemove] = React.useState<WeeklyGoal | null>(null);
@@ -285,13 +309,22 @@ export function CurrentWeekGoals({ goals, projects, tags, isLoading, onAdd, onEd
               transition={{ duration: duration.base, ease: ease.out }}
               className="shrink-0 overflow-hidden"
             >
-              <AddGoalForm projects={projects} tags={tags} onAdd={onAdd} onClose={() => setFormOpen(false)} />
+              <AddGoalForm
+                projects={projects}
+                tags={tags}
+                optionsError={optionsError}
+                onRetryOptions={onRetryOptions}
+                onAdd={onAdd}
+                onClose={() => setFormOpen(false)}
+              />
             </motion.div>
           )}
         </AnimatePresence>
 
         <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto">
-          {isLoading || !goals ? (
+          {error ? (
+            <ErrorState message={error} onRetry={onRetry} />
+          ) : isLoading || !goals ? (
             Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="space-y-3 rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">

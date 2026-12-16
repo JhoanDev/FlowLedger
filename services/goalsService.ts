@@ -1,5 +1,5 @@
 import type { WeeklyGoal, WeeklyGoalInput, WeeklyGoalSummary } from "@/types";
-import { invokeTauri } from "@/services/tauri";
+import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockWeeklyGoals, getNextGoalId } from "@/mocks/weekly-goals";
 import { mockSessions, mockSessionTags } from "@/mocks/sessions";
 import { mockProjects } from "@/mocks/projects";
@@ -81,8 +81,7 @@ function hydrateGoal(goal: WeeklyGoal): WeeklyGoal {
 
 export const goalsService = {
   async getWeeklyGoalsWithProgression(weekStart?: string): Promise<WeeklyGoal[]> {
-    const res = await invokeTauri<WeeklyGoal[]>("get_weekly_goals", { weekStart });
-    if (res) return res;
+    if (isTauri()) return invokeTauri<WeeklyGoal[]>("get_weekly_goals", { weekStart });
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const targetWeek = weekStart ?? getWeekStartUTC(new Date());
@@ -91,8 +90,7 @@ export const goalsService = {
   },
 
   async createWeeklyGoal(input: WeeklyGoalInput): Promise<WeeklyGoal> {
-    const res = await invokeTauri<WeeklyGoal>("create_weekly_goal", { ...input });
-    if (res) return res;
+    if (isTauri()) return invokeTauri<WeeklyGoal>("create_weekly_goal", { ...input });
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const weekStart = getWeekStartUTC(new Date());
@@ -112,8 +110,7 @@ export const goalsService = {
   },
 
   async updateWeeklyGoal(id: number, data: { targetHours?: number }): Promise<WeeklyGoal> {
-    const res = await invokeTauri<WeeklyGoal>("update_weekly_goal", { id, ...data });
-    if (res) return res;
+    if (isTauri()) return invokeTauri<WeeklyGoal>("update_weekly_goal", { id, ...data });
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const goal = mockWeeklyGoals.find((g) => g.id === id);
@@ -123,8 +120,10 @@ export const goalsService = {
   },
 
   async deleteWeeklyGoal(id: number): Promise<void> {
-    const success = await invokeTauri<boolean>("delete_weekly_goal", { id });
-    if (success !== null) return;
+    if (isTauri()) {
+      await invokeTauri<boolean>("delete_weekly_goal", { id });
+      return;
+    }
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const idx = mockWeeklyGoals.findIndex((g) => g.id === id);
@@ -132,8 +131,7 @@ export const goalsService = {
   },
 
   async getGoalProgress(goalId: number): Promise<{ currentHours: number; percentage: number }> {
-    const res = await invokeTauri<{ currentHours: number; percentage: number }>("get_goal_progress", { goalId });
-    if (res) return res;
+    if (isTauri()) return invokeTauri<{ currentHours: number; percentage: number }>("get_goal_progress", { goalId });
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const goal = mockWeeklyGoals.find((g) => g.id === goalId);
@@ -145,8 +143,7 @@ export const goalsService = {
   },
 
   async getGoalsSummary(): Promise<WeeklyGoalSummary> {
-    const res = await invokeTauri<WeeklyGoalSummary>("get_goals_summary");
-    if (res) return res;
+    if (isTauri()) return invokeTauri<WeeklyGoalSummary>("get_goals_summary");
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const currentWeek = getWeekStartUTC(new Date());
@@ -164,8 +161,7 @@ export const goalsService = {
   },
 
   async getGoalsHistory(): Promise<{ weekStart: string; goals: WeeklyGoal[] }[]> {
-    const res = await invokeTauri<{ weekStart: string; goals: WeeklyGoal[] }[]>("get_goals_history");
-    if (res) return res;
+    if (isTauri()) return invokeTauri<{ weekStart: string; goals: WeeklyGoal[] }[]>("get_goals_history");
 
     await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
     const byWeek = new Map<string, WeeklyGoal[]>();

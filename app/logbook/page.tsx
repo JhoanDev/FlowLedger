@@ -11,10 +11,14 @@ export default function LogbookPage() {
     currentMonth,
     calendarDays,
     isLoadingCalendar,
+    calendarError,
+    retryCalendar,
     selectedDate,
     setSelectedDate,
     selectedActivities,
     isLoadingActivities,
+    activitiesError,
+    retryActivities,
     nextMonth,
     prevMonth,
     goToToday,
@@ -30,6 +34,8 @@ export default function LogbookPage() {
             currentMonth={currentMonth}
             days={calendarDays}
             isLoading={isLoadingCalendar}
+            error={calendarError}
+            onRetry={retryCalendar}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             onNextMonth={nextMonth}
@@ -43,6 +49,8 @@ export default function LogbookPage() {
             date={selectedDate}
             activities={selectedActivities}
             isLoading={isLoadingActivities}
+            error={activitiesError}
+            onRetry={retryActivities}
             onSessionDeleted={refetchActivities}
           />
         </div>

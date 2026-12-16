@@ -2,17 +2,20 @@
 
 import { useTranslation } from "react-i18next";
 import type { Tag } from "@/types";
-import { PillSkeletons, PillsEmpty, SelectablePill } from "./selectable-pill";
+import { PillSkeletons, PillsEmpty, PillsError, SelectablePill } from "./selectable-pill";
 
 interface TagSelectorProps {
   selectedIds: number[];
   onChange: (ids: number[]) => void;
   tags: Tag[];
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
-export function TagSelector({ selectedIds, onChange, tags, isLoading }: TagSelectorProps) {
+export function TagSelector({ selectedIds, onChange, tags, isLoading, error, onRetry }: TagSelectorProps) {
   const { t } = useTranslation();
+  if (error) return <PillsError onRetry={onRetry} />;
   if (isLoading) return <PillSkeletons count={6} />;
   if (tags.length === 0) return <PillsEmpty message={t("session.noTagsYet")} />;
 

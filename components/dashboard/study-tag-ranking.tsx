@@ -5,6 +5,7 @@ import { BookOpen, GraduationCap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { ease } from "@/lib/motion";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { StudyTagRankingItem } from "@/types";
@@ -12,9 +13,12 @@ import type { StudyTagRankingItem } from "@/types";
 interface StudyTagRankingProps {
   data: StudyTagRankingItem[] | null;
   isLoading: boolean;
+  /** Load failure: replaces the body with an error state. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
-export function StudyTagRanking({ data, isLoading }: StudyTagRankingProps) {
+export function StudyTagRanking({ data, isLoading, error, onRetry }: StudyTagRankingProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const maxHours = data?.reduce((m, d) => Math.max(m, d.hours), 0) ?? 0;
@@ -29,7 +33,9 @@ export function StudyTagRanking({ data, isLoading }: StudyTagRankingProps) {
       </CardHeader>
 
       <CardContent className="min-h-0 flex-1 md:overflow-y-auto">
-        {isLoading || !data ? (
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} className="h-full" />
+        ) : isLoading || !data ? (
           <div className="space-y-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="space-y-2">

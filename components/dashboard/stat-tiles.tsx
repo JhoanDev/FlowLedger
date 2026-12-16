@@ -6,6 +6,7 @@ import { BookOpen, Briefcase, Flame, Minus, Target, TrendingDown, TrendingUp } f
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { fadeUp } from "@/lib/motion";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -69,12 +70,28 @@ function Trend({ value }: { value: number }) {
   );
 }
 
-export function StatTiles({ stats, isLoading }: { stats: DashboardStats | null; isLoading: boolean }) {
+interface StatTilesProps {
+  stats: DashboardStats | null;
+  isLoading: boolean;
+  /** Load failure: replaces the body with an error state. */
+  error?: string | null;
+  onRetry?: () => void;
+}
+
+export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const loading = isLoading || !stats;
 
   const goalsPct = stats && stats.goalsTotal > 0 ? (stats.goalsMet / stats.goalsTotal) * 100 : 0;
+
+  if (error) {
+    return (
+      <Card className="shrink-0">
+        <ErrorState message={error} onRetry={onRetry} />
+      </Card>
+    );
+  }
 
   return (
     <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 xl:gap-4">

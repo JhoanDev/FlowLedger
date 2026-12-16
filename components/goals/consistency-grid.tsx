@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip } from "@/components/ui/tooltip";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { formatDate, parseLocalDate, toLocalISODate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -14,9 +15,11 @@ import type { ConsistencyDay } from "@/types";
 interface ConsistencyGridProps {
   data: ConsistencyDay[] | null;
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
-export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
+export function ConsistencyGrid({ data, isLoading, error, onRetry }: ConsistencyGridProps) {
   const { t } = useTranslation();
   const { locale } = useFormatters();
   const now = useNow();
@@ -37,7 +40,9 @@ export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col gap-3">
-        {isLoading || !data ? (
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : isLoading || !data ? (
           <div className="grid grid-cols-10 gap-1.5">
             {Array.from({ length: 30 }).map((_, i) => (
               <div key={i} className="shimmer h-10 rounded-md" />
@@ -73,12 +78,14 @@ export function ConsistencyGrid({ data, isLoading }: ConsistencyGridProps) {
           </div>
         )}
 
-        <div className="mt-auto flex items-center gap-3">
-          <Progress value={rate} className="h-1.5 flex-1" indicatorClassName="bg-success" aria-label={t("goals.consistency")} />
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {t("goals.activeDaysValue", { active: activeDays, total: totalDays })} · <span className="font-medium text-foreground">{rate}%</span>
-          </span>
-        </div>
+        {!error && (
+          <div className="mt-auto flex items-center gap-3">
+            <Progress value={rate} className="h-1.5 flex-1" indicatorClassName="bg-success" aria-label={t("goals.consistency")} />
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {t("goals.activeDaysValue", { active: activeDays, total: totalDays })} · <span className="font-medium text-foreground">{rate}%</span>
+            </span>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

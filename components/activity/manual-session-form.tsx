@@ -239,6 +239,8 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
                   onChange={(v) => { setProjectId(v); setValidationError(null); }}
                   projects={projects.data ?? []}
                   isLoading={projects.isLoading}
+                  error={projects.error}
+                  onRetry={projects.refetch}
                 />
               </Field>
             </motion.div>
@@ -251,6 +253,8 @@ export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
             onChange={(v) => { setTagIds(v); setValidationError(null); }}
             tags={tags.data ?? []}
             isLoading={tags.isLoading}
+            error={tags.error}
+            onRetry={tags.refetch}
           />
         </Field>
 

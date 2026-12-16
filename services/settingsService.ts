@@ -1,5 +1,5 @@
 import { AppSettings } from "@/types";
-import { invokeTauri } from "@/services/tauri";
+import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockSettings } from "@/mocks/settings";
 import { save, open } from '@tauri-apps/plugin-dialog';
 
@@ -8,16 +8,14 @@ const SIMULATED_DELAY = 400;
 // ─── Core Settings API ──────────────────────────────────────────
 
 export async function getSettings(): Promise<AppSettings> {
-  const res = await invokeTauri<AppSettings>("get_settings");
-  if (res) return res;
+  if (isTauri()) return invokeTauri<AppSettings>("get_settings");
 
   await new Promise((resolve) => setTimeout(resolve, SIMULATED_DELAY));
   return { ...mockSettings };
 }
 
 export async function updateSettings(partialData: Partial<AppSettings>): Promise<AppSettings> {
-  const res = await invokeTauri<AppSettings>("update_settings", { settings: partialData });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<AppSettings>("update_settings", { settings: partialData });
 
   await new Promise((resolve) => setTimeout(resolve, 600));
   Object.assign(mockSettings, partialData);
@@ -29,6 +27,7 @@ export async function updateSettings(partialData: Partial<AppSettings>): Promise
 export type VaultResult = "success" | "cancelled" | "failed";
 
 export async function exportDataVault(): Promise<VaultResult> {
+  if (!isTauri()) return "failed"; // no file system in the browser preview
   try {
     const path = await save({
       filters: [{ name: 'Database', extensions: ['db', 'sqlite'] }],
@@ -36,8 +35,8 @@ export async function exportDataVault(): Promise<VaultResult> {
     });
     if (!path) return "cancelled";
 
-    const res = await invokeTauri<boolean>("export_data_vault", { path });
-    return res ? "success" : "failed";
+    const ok = await invokeTauri<boolean>("export_data_vault", { path });
+    return ok ? "success" : "failed";
   } catch (err) {
     console.error("[DataVault] export failed:", err);
     return "failed";
@@ -45,6 +44,7 @@ export async function exportDataVault(): Promise<VaultResult> {
 }
 
 export async function importDataVault(): Promise<VaultResult> {
+  if (!isTauri()) return "failed"; // no file system in the browser preview
   try {
     const path = await open({
       multiple: false,
@@ -53,8 +53,8 @@ export async function importDataVault(): Promise<VaultResult> {
     });
     if (!path) return "cancelled";
 
-    const res = await invokeTauri<boolean>("import_data_vault", { path });
-    return res ? "success" : "failed";
+    const ok = await invokeTauri<boolean>("import_data_vault", { path });
+    return ok ? "success" : "failed";
   } catch (err) {
     console.error("[DataVault] import failed:", err);
     return "failed";
@@ -62,8 +62,7 @@ export async function importDataVault(): Promise<VaultResult> {
 }
 
 export async function wipeAllData(): Promise<boolean> {
-  const res = await invokeTauri<boolean>("wipe_all_data");
-  if (res !== null) return res;
+  if (isTauri()) return invokeTauri<boolean>("wipe_all_data");
 
   await new Promise((resolve) => setTimeout(resolve, 2000));
   return true;

@@ -8,10 +8,21 @@ import i18n from "@/lib/i18n";
 interface SettingsContextType {
   settings: AppSettings | null;
   isLoading: boolean;
+  /** Reading the saved settings failed; the defaults are in use. */
+  loadError: string | null;
   updateSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => Promise<void>;
 }
 
 const SettingsContext = React.createContext<SettingsContextType | undefined>(undefined);
+
+/** Same defaults the backend seeds in `migrations.rs`. */
+const DEFAULT_SETTINGS: AppSettings = {
+  theme: "system",
+  language: "en",
+  timeFormat: "24h",
+  dateFormat: "BR",
+  strictModeDefault: false,
+};
 
 function applyThemeClass(theme: ThemeOption) {
   const root = window.document.documentElement;
@@ -40,17 +51,30 @@ function applyLanguage(language: LanguageOption) {
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = React.useState<AppSettings | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let mounted = true;
-    getSettings().then((data) => {
-      if (mounted) {
-        setSettings(data);
-        applyThemeClass(data.theme);
-        applyLanguage(data.language);
-        setIsLoading(false);
-      }
-    });
+    const apply = (data: AppSettings) => {
+      setSettings(data);
+      applyThemeClass(data.theme);
+      applyLanguage(data.language);
+    };
+    getSettings()
+      .then((data) => {
+        if (mounted) apply(data);
+      })
+      .catch((err) => {
+        // Never leave the app stuck on the splash: start with the defaults.
+        console.error("Failed to load settings:", err);
+        if (mounted) {
+          setLoadError(err instanceof Error ? err.message : String(err));
+          apply(DEFAULT_SETTINGS);
+        }
+      })
+      .finally(() => {
+        if (mounted) setIsLoading(false);
+      });
     return () => { mounted = false; };
   }, []);
 
@@ -81,14 +105,17 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     try {
       await updateSettings(newSettings);
     } catch (e) {
-      console.error("Failed to update setting internally", e);
-      // Revert if failed
+      console.error("Failed to update setting:", e);
+      // Revert everything the optimistic update touched, then let the caller report it.
       setSettings(settings);
+      if (key === "theme") applyThemeClass(settings.theme);
+      if (key === "language") applyLanguage(settings.language);
+      throw e;
     }
   };
 
   return (
-    <SettingsContext.Provider value={{ settings, isLoading, updateSetting }}>
+    <SettingsContext.Provider value={{ settings, isLoading, loadError, updateSetting }}>
       {children}
     </SettingsContext.Provider>
   );

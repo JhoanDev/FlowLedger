@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDuration, parseLocalDate, toLocalISODate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -19,6 +20,8 @@ interface LogbookCalendarProps {
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onGoToToday: () => void;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 /** Tint by share of the month's busiest day (4 steps). */
@@ -39,6 +42,8 @@ export function LogbookCalendar({
   onPrevMonth,
   onNextMonth,
   onGoToToday,
+  error,
+  onRetry,
 }: LogbookCalendarProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -68,7 +73,7 @@ export function LogbookCalendar({
             <CalendarDays className="text-primary" />
             <span className="truncate" aria-live="polite">{title}</span>
           </CardTitle>
-          {!isLoading && (
+          {!isLoading && !error && (
             <p className="mt-1 pl-6 text-xs tabular-nums text-muted-foreground">
               {t("logbook.monthTotal", { hours: fmt.hours(monthSeconds / 3600) })}
             </p>
@@ -98,7 +103,9 @@ export function LogbookCalendar({
         </div>
 
         <div className="min-h-0 flex-1 md:overflow-y-auto">
-          {isLoading ? (
+          {error ? (
+            <ErrorState message={error} onRetry={onRetry} />
+          ) : isLoading ? (
             <div className="grid grid-cols-7 gap-1.5">
               {Array.from({ length: 35 }).map((_, i) => (
                 <div key={i} className="shimmer aspect-square rounded-lg" />

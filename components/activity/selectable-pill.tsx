@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +48,26 @@ export function PillSkeletons({ count }: { count: number }) {
         <div key={i} className="shimmer h-8 rounded-md" style={{ width: 72 + ((i * 37) % 60) }} />
       ))}
     </div>
+  );
+}
+
+/** Loading the options failed: say so (never "nothing here yet") and offer a retry. */
+export function PillsError({ onRetry }: { onRetry?: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <p role="alert" className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-destructive-muted-foreground">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {t("common.loadFailed")}
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("common.retry")}
+        </button>
+      )}
+    </p>
   );
 }
 

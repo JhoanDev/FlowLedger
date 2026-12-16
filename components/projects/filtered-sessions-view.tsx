@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { SessionItem, SessionItemSkeleton } from "@/components/sessions/session-item";
 import { duration, ease } from "@/lib/motion";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -35,22 +36,28 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
   const fmt = useFormatters();
   const [activities, setActivities] = React.useState<ActivityEntry[]>([]);
   const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     if (!type || id === null) return;
     let active = true;
     setIsLoading(true);
+    setError(null);
     (type === "PROJECT" ? getActivitiesByProject(id) : getActivitiesByTag(id))
       .then((data) => active && setActivities(data))
       .catch((err) => {
         console.error(err);
-        if (active) setActivities([]);
+        if (active) {
+          setActivities([]);
+          setError(err instanceof Error ? err.message : String(err));
+        }
       })
       .finally(() => active && setIsLoading(false));
     return () => {
       active = false;
     };
-  }, [type, id]);
+  }, [type, id, attempt]);
 
   if (!type || id === null) {
     return (
@@ -83,22 +90,24 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
       </CardHeader>
 
       <dl className="grid shrink-0 grid-cols-3 divide-x divide-border border-y border-border bg-muted/20">
-        <Stat label={t("projects.totalTime")} value={isLoading ? "—" : fmt.hours(totalSeconds / 3600)} />
-        <Stat label={t("projects.sessionsLabel")} value={isLoading ? "—" : activities.length} />
-        <Stat label={t("projects.avgRating")} value={isLoading || avg === null ? "—" : ratingFmt.format(avg)} />
+        <Stat label={t("projects.totalTime")} value={isLoading || error ? "—" : fmt.hours(totalSeconds / 3600)} />
+        <Stat label={t("projects.sessionsLabel")} value={isLoading || error ? "—" : activities.length} />
+        <Stat label={t("projects.avgRating")} value={isLoading || error || avg === null ? "—" : ratingFmt.format(avg)} />
       </dl>
 
       <CardContent className="min-h-0 flex-1 md:overflow-y-auto">
         <h4 className="mb-3 text-xs font-medium text-muted-foreground">{t("projects.sessionHistory")}</h4>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={`${type}-${id}-${isLoading}`}
+            key={`${type}-${id}-${isLoading}-${Boolean(error)}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: duration.fast, ease: ease.out }}
           >
-            {isLoading ? (
+            {error ? (
+              <ErrorState message={error} onRetry={() => setAttempt((n) => n + 1)} />
+            ) : isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <SessionItemSkeleton key={i} variant="detailed" />

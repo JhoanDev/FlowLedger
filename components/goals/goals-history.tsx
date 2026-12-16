@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { formatDate, parseLocalDate, type AppLocale } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalSummary } from "@/types";
@@ -15,6 +16,8 @@ interface GoalsHistoryProps {
   history: { weekStart: string; goals: WeeklyGoal[] }[] | null;
   summary: WeeklyGoalSummary | null;
   isLoading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 function SummaryStats({ summary }: { summary: WeeklyGoalSummary }) {
@@ -100,7 +103,7 @@ function WeekBlock({ weekStart, goals }: { weekStart: string; goals: WeeklyGoal[
   );
 }
 
-export function GoalsHistory({ history, summary, isLoading }: GoalsHistoryProps) {
+export function GoalsHistory({ history, summary, isLoading, error, onRetry }: GoalsHistoryProps) {
   const { t } = useTranslation();
   // Skip the current week — it lives in the "This week" card.
   const pastWeeks = history?.slice(1) ?? [];
@@ -114,6 +117,11 @@ export function GoalsHistory({ history, summary, isLoading }: GoalsHistoryProps)
         </CardTitle>
       </CardHeader>
 
+      {error ? (
+        <CardContent className="flex flex-1 items-center justify-center">
+          <ErrorState message={error} onRetry={onRetry} />
+        </CardContent>
+      ) : (
       <CardContent className="flex min-h-0 flex-1 flex-col gap-5">
         {isLoading || !summary ? <div className="shimmer h-[58px] w-full rounded-lg" /> : <SummaryStats summary={summary} />}
 
@@ -133,6 +141,7 @@ export function GoalsHistory({ history, summary, isLoading }: GoalsHistoryProps)
           )}
         </div>
       </CardContent>
+      )}
     </Card>
   );
 }

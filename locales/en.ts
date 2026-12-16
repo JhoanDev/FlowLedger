@@ -41,6 +41,8 @@ const en = {
     today: "Today",
     previousMonth: "Previous month",
     nextMonth: "Next month",
+    retry: "Retry",
+    loadFailed: "Couldn't load this data",
   },
 
   // ─── Dashboard ───────────────────────────────────────────────
@@ -278,6 +280,7 @@ const en = {
   settings: {
     title: "Settings",
     subtitle: "Configure preferences and manage local data",
+    loadFailed: "Couldn't load your settings — using the defaults",
 
     appearance: "Appearance & Localization",
     theme: "Theme",
@@ -358,6 +361,7 @@ const en = {
     goalDeleted: "Goal removed",
     goalFailed: "Couldn't update goals",
     tryAgain: "Please try again.",
+    settingsFailed: "Couldn't save the setting",
   },
 
   // ─── Shell ───────────────────────────────────────────────────

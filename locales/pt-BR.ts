@@ -41,6 +41,8 @@ const ptBR = {
     today: "Hoje",
     previousMonth: "Mês anterior",
     nextMonth: "Próximo mês",
+    retry: "Tentar de novo",
+    loadFailed: "Não foi possível carregar os dados",
   },
 
   // ─── Dashboard ───────────────────────────────────────────────
@@ -278,6 +280,7 @@ const ptBR = {
   settings: {
     title: "Configurações",
     subtitle: "Configure preferências e gerencie dados locais",
+    loadFailed: "Não foi possível carregar suas configurações — usando os padrões",
 
     appearance: "Aparência & Localização",
     theme: "Tema",
@@ -358,6 +361,7 @@ const ptBR = {
     goalDeleted: "Meta removida",
     goalFailed: "Não foi possível atualizar as metas",
     tryAgain: "Tente novamente.",
+    settingsFailed: "Não foi possível salvar a configuração",
   },
 
   // ─── Shell ───────────────────────────────────────────────────

@@ -1,71 +1,80 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { getCalendarDays, type CalendarDay } from "@/services/logbookService";
 import { getActivitiesByDate } from "@/services/dashboard"; // Reuse detailed sessions fetcher
 import type { ActivityEntry } from "@/types";
 import { isTauri } from "@/services/tauri";
 import { toLocalISODate } from "@/lib/format";
 
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
 export function useLogbook() {
   const [currentMonth, setCurrentMonth] = useState<Date>(() => {
     const now = isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z");
     return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   });
-  
+
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
   const [isLoadingCalendar, setIsLoadingCalendar] = useState(false);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
 
   const [selectedActivities, setSelectedActivities] = useState<ActivityEntry[]>([]);
   const [isLoadingActivities, setIsLoadingActivities] = useState(false);
+  const [activitiesError, setActivitiesError] = useState<string | null>(null);
+
+  // Ignore responses that arrive after the month/day changed again.
+  const monthRequest = useRef(0);
+  const dayRequest = useRef(0);
+
+  /** `quiet` refreshes without the skeleton (after a deletion). */
+  const loadMonth = useCallback(async (month: Date, quiet = false) => {
+    const id = ++monthRequest.current;
+    if (!quiet) setIsLoadingCalendar(true);
+    setCalendarError(null);
+    try {
+      const days = await getCalendarDays(month.getUTCFullYear(), month.getUTCMonth());
+      if (id === monthRequest.current) setCalendarDays(days);
+    } catch (err) {
+      console.error("Failed to fetch calendar days:", err);
+      if (id === monthRequest.current) setCalendarError(errorMessage(err));
+    } finally {
+      if (id === monthRequest.current) setIsLoadingCalendar(false);
+    }
+  }, []);
+
+  const loadActivities = useCallback(async (date: string | null) => {
+    const id = ++dayRequest.current;
+    setActivitiesError(null);
+    if (!date) {
+      setSelectedActivities([]);
+      setIsLoadingActivities(false);
+      return;
+    }
+    setIsLoadingActivities(true);
+    try {
+      const activities = await getActivitiesByDate(date);
+      if (id === dayRequest.current) setSelectedActivities(activities);
+    } catch (err) {
+      console.error("Failed to fetch activities:", err);
+      if (id === dayRequest.current) {
+        setSelectedActivities([]);
+        setActivitiesError(errorMessage(err));
+      }
+    } finally {
+      if (id === dayRequest.current) setIsLoadingActivities(false);
+    }
+  }, []);
 
   // Fetch Calendar Days for the Month
   useEffect(() => {
-    let active = true;
-    const fetchMonth = async () => {
-      setIsLoadingCalendar(true);
-      try {
-        const year = currentMonth.getUTCFullYear();
-        const month = currentMonth.getUTCMonth();
-        const days = await getCalendarDays(year, month);
-        if (active) {
-          setCalendarDays(days);
-        }
-      } catch (err) {
-        console.error("Failed to fetch calendar days:", err);
-      } finally {
-        if (active) setIsLoadingCalendar(false);
-      }
-    };
-    fetchMonth();
-    return () => { active = false; };
-  }, [currentMonth]);
+    loadMonth(currentMonth);
+  }, [currentMonth, loadMonth]);
 
   // Fetch Session Activities for Selected Date
   useEffect(() => {
-    if (!selectedDate) {
-      setSelectedActivities([]);
-      return;
-    }
-
-    let active = true;
-    const fetchActivities = async () => {
-      setIsLoadingActivities(true);
-      try {
-        const activities = await getActivitiesByDate(selectedDate);
-        if (active) {
-          setSelectedActivities(activities);
-        }
-      } catch (err) {
-        console.error("Failed to fetch activities:", err);
-        if (active) setSelectedActivities([]);
-      } finally {
-        if (active) setIsLoadingActivities(false);
-      }
-    };
-    fetchActivities();
-    return () => { active = false; };
-  }, [selectedDate]);
+    loadActivities(selectedDate);
+  }, [selectedDate, loadActivities]);
 
   const nextMonth = useCallback(() => {
     setCurrentMonth((prev) => new Date(Date.UTC(prev.getUTCFullYear(), prev.getUTCMonth() + 1, 1)));
@@ -84,36 +93,27 @@ export function useLogbook() {
     setSelectedDate(isTauri() ? toLocalISODate(now) : now.toISOString().split("T")[0]);
   }, []);
 
+  /** After a deletion: refresh the day list and the month totals. */
   const refetchActivities = useCallback(async () => {
-    if (!selectedDate) return;
-    setIsLoadingActivities(true);
-    try {
-      const activities = await getActivitiesByDate(selectedDate);
-      setSelectedActivities(activities);
-    } catch (err) {
-      console.error("Failed to refetch activities:", err);
-    } finally {
-      setIsLoadingActivities(false);
-    }
-    // Also refresh calendar days
-    try {
-      const year = currentMonth.getUTCFullYear();
-      const month = currentMonth.getUTCMonth();
-      const days = await getCalendarDays(year, month);
-      setCalendarDays(days);
-    } catch (err) {
-      console.error("Failed to refetch calendar:", err);
-    }
-  }, [selectedDate, currentMonth]);
+    await loadActivities(selectedDate);
+    await loadMonth(currentMonth, true);
+  }, [selectedDate, currentMonth, loadActivities, loadMonth]);
+
+  const retryCalendar = useCallback(() => loadMonth(currentMonth), [currentMonth, loadMonth]);
+  const retryActivities = useCallback(() => loadActivities(selectedDate), [selectedDate, loadActivities]);
 
   return {
     currentMonth,
     calendarDays,
     isLoadingCalendar,
+    calendarError,
+    retryCalendar,
     selectedDate,
     setSelectedDate,
     selectedActivities,
     isLoadingActivities,
+    activitiesError,
+    retryActivities,
     nextMonth,
     prevMonth,
     goToToday,

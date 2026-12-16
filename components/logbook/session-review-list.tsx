@@ -5,6 +5,7 @@ import { BookOpen, CalendarSearch, Inbox } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { SessionItem, SessionItemSkeleton } from "@/components/sessions/session-item";
 import { duration, ease, fadeUp, stagger } from "@/lib/motion";
 import { formatDuration, formatLongDate, parseLocalDate } from "@/lib/format";
@@ -16,9 +17,11 @@ interface SessionReviewListProps {
   activities: ActivityEntry[];
   isLoading: boolean;
   onSessionDeleted?: () => void;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
-export function SessionReviewList({ date, activities, isLoading, onSessionDeleted }: SessionReviewListProps) {
+export function SessionReviewList({ date, activities, isLoading, onSessionDeleted, error, onRetry }: SessionReviewListProps) {
   const { t } = useTranslation();
   const { locale } = useFormatters();
 
@@ -40,13 +43,17 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
           {formatLongDate(parseLocalDate(date), locale)}
         </CardTitle>
         <p className="pl-6 text-xs tabular-nums text-muted-foreground">
-          {isLoading ? " " : t("logbook.daySummary", { count: activities.length, duration: formatDuration(totalSeconds) })}
+          {isLoading || error ? " " : t("logbook.daySummary", { count: activities.length, duration: formatDuration(totalSeconds) })}
         </p>
       </CardHeader>
 
       <CardContent className="min-h-0 flex-1 md:overflow-y-auto">
         <AnimatePresence mode="wait" initial={false}>
-          {isLoading ? (
+          {error ? (
+            <motion.div key={`error-${date}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease: ease.out }}>
+              <ErrorState message={error} onRetry={onRetry} />
+            </motion.div>
+          ) : isLoading ? (
             <motion.div key="loading" exit={{ opacity: 0 }} transition={{ duration: duration.fast }} className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (
                 <SessionItemSkeleton key={i} variant="detailed" />

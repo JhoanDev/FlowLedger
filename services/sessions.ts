@@ -1,5 +1,5 @@
 import type { Session, SessionReviewData, SessionWithRelations, TodayStats } from "@/types";
-import { invokeTauri } from "@/services/tauri";
+import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockSessions, mockSessionTags } from "@/mocks/sessions";
 import { mockProjects } from "@/mocks/projects";
 import { mockTags } from "@/mocks/tags";
@@ -11,8 +11,7 @@ let nextId = Math.max(...mockSessions.map((s) => s.id)) + 1;
 export async function saveSession(
   session: Omit<Session, "id" | "createdAt">
 ): Promise<Session> {
-  const res = await invokeTauri<Session>("save_session", { session });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<Session>("save_session", { session });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const newSession: Session = {
@@ -28,12 +27,11 @@ export async function saveSessionReview(
   sessionId: number,
   review: SessionReviewData
 ): Promise<void> {
-  const res = await invokeTauri<void>("save_session_review", {
+  if (isTauri()) return invokeTauri<void>("save_session_review", {
     sessionId,
     rating: review.rating,
     notes: review.notes,
   });
-  if (res !== null) return;
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const session = mockSessions.find((s) => s.id === sessionId);
@@ -46,8 +44,7 @@ export async function saveSessionReview(
 export async function getSessionWithRelations(
   sessionId: number
 ): Promise<SessionWithRelations | null> {
-  const res = await invokeTauri<SessionWithRelations>("get_session", { sessionId });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<SessionWithRelations>("get_session", { sessionId });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const session = mockSessions.find((s) => s.id === sessionId);
@@ -73,8 +70,7 @@ export async function saveManualSession(
   session: Omit<Session, "id" | "createdAt">,
   tagIds: number[]
 ): Promise<Session> {
-  const res = await invokeTauri<Session>("save_manual_session", { session, tagIds });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<Session>("save_manual_session", { session, tagIds });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const newSession: Session = {
@@ -90,8 +86,7 @@ export async function saveManualSession(
 }
 
 export async function deleteSession(sessionId: number): Promise<void> {
-  const res = await invokeTauri<void>("delete_session", { sessionId });
-  if (res !== null) return;
+  if (isTauri()) return invokeTauri<void>("delete_session", { sessionId });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const idx = mockSessions.findIndex((s) => s.id === sessionId);
@@ -105,8 +100,7 @@ export async function deleteSession(sessionId: number): Promise<void> {
 }
 
 export async function getTodayStats(): Promise<TodayStats> {
-  const res = await invokeTauri<TodayStats>("get_today_stats");
-  if (res) return res;
+  if (isTauri()) return invokeTauri<TodayStats>("get_today_stats");
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const today = new Date().toISOString().split("T")[0];

@@ -27,8 +27,12 @@ export default function GoalsPage() {
     summary, 
     isLoading: isLoadingGoals, 
     addGoal, 
-    editGoal, 
-    removeGoal 
+    editGoal,
+    removeGoal,
+    error: goalsError,
+    historyError,
+    refreshGoals,
+    refreshHistory,
   } = useGoals();
   const { t } = useTranslation();
   const toast = useToast();
@@ -36,7 +40,9 @@ export default function GoalsPage() {
   const { 
     streakInfo, 
     consistencyDays, 
-    isLoading: isLoadingStats 
+    isLoading: isLoadingStats,
+    error: statsError,
+    refreshStats,
   } = useStats();
 
   const projectsQuery = useAsync(getProjects);
@@ -84,10 +90,10 @@ export default function GoalsPage() {
         {/* Row 1 — Streak + Consistency */}
         <div className="grid shrink-0 grid-cols-1 gap-4 md:grid-cols-[2fr_3fr] xl:gap-6">
           <motion.div variants={fadeUp} className="flex min-w-0 flex-col">
-            <StreakCard data={streakInfo} isLoading={isLoadingStats} />
+            <StreakCard data={streakInfo} isLoading={isLoadingStats} error={statsError} onRetry={refreshStats} />
           </motion.div>
           <motion.div variants={fadeUp} className="flex min-w-0 flex-col">
-            <ConsistencyGrid data={consistencyDays} isLoading={isLoadingStats} />
+            <ConsistencyGrid data={consistencyDays} isLoading={isLoadingStats} error={statsError} onRetry={refreshStats} />
           </motion.div>
         </div>
 
@@ -99,13 +105,20 @@ export default function GoalsPage() {
               projects={projectsQuery.data ?? []}
               tags={tagsQuery.data ?? []}
               isLoading={isLoadingGoals}
+              error={goalsError}
+              onRetry={refreshGoals}
+              optionsError={projectsQuery.error ?? tagsQuery.error}
+              onRetryOptions={() => {
+                if (projectsQuery.error) projectsQuery.refetch();
+                if (tagsQuery.error) tagsQuery.refetch();
+              }}
               onAdd={handleAddGoal}
               onEdit={handleEditGoal}
               onRemove={handleRemoveGoal}
             />
           </motion.div>
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">
-            <GoalsHistory history={history} summary={summary} isLoading={isLoadingGoals} />
+            <GoalsHistory history={history} summary={summary} isLoading={isLoadingGoals} error={historyError} onRetry={refreshHistory} />
           </motion.div>
         </div>
       </motion.div>

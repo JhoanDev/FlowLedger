@@ -1,5 +1,5 @@
 import type { Tag } from "@/types";
-import { invokeTauri } from "@/services/tauri";
+import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockTags } from "@/mocks/tags";
 
 const SIMULATED_DELAY = 300;
@@ -7,8 +7,7 @@ const SIMULATED_DELAY = 300;
 let nextId = Math.max(...mockTags.map((t) => t.id)) + 1;
 
 export async function getTags(): Promise<Tag[]> {
-  const res = await invokeTauri<Tag[]>("get_tags");
-  if (res) return res;
+  if (isTauri()) return invokeTauri<Tag[]>("get_tags");
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   return mockTags;
@@ -18,8 +17,7 @@ export async function createTag(
   name: string,
   color: string = "#a78bfa"
 ): Promise<Tag> {
-  const res = await invokeTauri<Tag>("create_tag", { name, color });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<Tag>("create_tag", { name, color });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const newTag: Tag = {
@@ -36,8 +34,7 @@ export async function updateTag(
   id: number,
   data: { name?: string; color?: string }
 ): Promise<Tag> {
-  const res = await invokeTauri<Tag>("update_tag", { id, ...data });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<Tag>("update_tag", { id, ...data });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const tag = mockTags.find((t) => t.id === id);
@@ -48,8 +45,7 @@ export async function updateTag(
 }
 
 export async function deleteTag(id: number): Promise<void> {
-  const res = await invokeTauri<void>("delete_tag", { id });
-  if (res !== null) return;
+  if (isTauri()) return invokeTauri<void>("delete_tag", { id });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const idx = mockTags.findIndex((t) => t.id === id);

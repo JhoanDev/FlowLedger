@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 
 export interface TopRatedItem {
@@ -21,11 +22,14 @@ interface TopRatedRankingProps {
   workItems: TopRatedItem[];
   studyItems: TopRatedItem[];
   isLoading: boolean;
+  /** Load failure: replaces the body with an error state. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 type Tab = "WORK" | "STUDY";
 
-export function TopRatedRanking({ workItems, studyItems, isLoading }: TopRatedRankingProps) {
+export function TopRatedRanking({ workItems, studyItems, isLoading, error, onRetry }: TopRatedRankingProps) {
   const [tab, setTab] = React.useState<Tab>("WORK");
   const router = useRouter();
   const { t, i18n } = useTranslation();
@@ -58,7 +62,9 @@ export function TopRatedRanking({ workItems, studyItems, isLoading }: TopRatedRa
       </CardHeader>
 
       <CardContent className="min-h-0 flex-1 px-2 pt-2 xl:px-3 xl:pt-2 md:overflow-y-auto">
-        {isLoading ? (
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} className="h-full" />
+        ) : isLoading ? (
           <div className="space-y-1">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="shimmer h-11 w-full rounded-md" />

@@ -58,17 +58,22 @@ export default function Dashboard() {
   const [selectedDate, setSelectedDate] = React.useState<string | null>(null);
   const [selectedActivities, setSelectedActivities] = React.useState<ActivityEntry[] | null>(null);
   const [isLoadingSelected, setIsLoadingSelected] = React.useState(false);
+  const [selectedError, setSelectedError] = React.useState<string | null>(null);
   const requestId = React.useRef(0);
 
   const loadDay = React.useCallback(async (date: string) => {
     const id = ++requestId.current;
     setIsLoadingSelected(true);
+    setSelectedError(null);
     try {
       const data = await getActivitiesByDate(date);
       if (id === requestId.current) setSelectedActivities(data);
     } catch (error) {
       console.error(error);
-      if (id === requestId.current) setSelectedActivities([]);
+      if (id === requestId.current) {
+        setSelectedActivities(null);
+        setSelectedError(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       if (id === requestId.current) setIsLoadingSelected(false);
     }
@@ -87,6 +92,7 @@ export default function Dashboard() {
     requestId.current++;
     setSelectedDate(null);
     setSelectedActivities(null);
+    setSelectedError(null);
     setIsLoadingSelected(false);
   };
 
@@ -124,13 +130,15 @@ export default function Dashboard() {
         animate="show"
         className="flex flex-col gap-3 md:h-full md:min-h-[700px] xl:gap-4"
       >
-        <StatTiles stats={stats.data} isLoading={stats.isLoading} />
+        <StatTiles stats={stats.data} isLoading={stats.isLoading} error={stats.error} onRetry={stats.refetch} />
 
         <div className="grid grid-cols-1 gap-3 md:min-h-0 md:flex-1 md:grid-cols-3 md:grid-rows-[auto_minmax(0,1fr)] xl:gap-4">
           <motion.div variants={fadeUp} className="min-w-0 md:col-span-2">
             <ContributionHeatmap
               data={heatmap.data}
               isLoading={heatmap.isLoading}
+              error={heatmap.error}
+              onRetry={heatmap.refetch}
               selectedDate={selectedDate}
               onSelectDate={handleSelectDate}
             />
@@ -141,6 +149,8 @@ export default function Dashboard() {
             <RecentActivity
               data={selectedDate ? selectedActivities : activities.data}
               isLoading={selectedDate ? isLoadingSelected : activities.isLoading}
+              error={selectedDate ? selectedError : activities.error}
+              onRetry={selectedDate ? () => loadDay(selectedDate) : activities.refetch}
               title={dayTitle}
               emptyMessage={selectedDate ? t("dashboard.noSessions") : undefined}
               listKey={selectedDate ?? "recent"}
@@ -156,11 +166,11 @@ export default function Dashboard() {
           </motion.div>
 
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">
-            <DistributionChartCard data={workDist.data} isLoading={workDist.isLoading} />
+            <DistributionChartCard data={workDist.data} isLoading={workDist.isLoading} error={workDist.error} onRetry={workDist.refetch} />
           </motion.div>
 
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">
-            <StudyTagRanking data={studyTags.data} isLoading={studyTags.isLoading} />
+            <StudyTagRanking data={studyTags.data} isLoading={studyTags.isLoading} error={studyTags.error} onRetry={studyTags.refetch} />
           </motion.div>
 
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">
@@ -168,6 +178,11 @@ export default function Dashboard() {
               workItems={topRatedWork.data || []}
               studyItems={topRatedStudy.data || []}
               isLoading={topRatedWork.isLoading || topRatedStudy.isLoading}
+              error={topRatedWork.error ?? topRatedStudy.error}
+              onRetry={() => {
+                if (topRatedWork.error) topRatedWork.refetch();
+                if (topRatedStudy.error) topRatedStudy.refetch();
+              }}
             />
           </motion.div>
         </div>

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { COLOR_PRESETS, ColorPopover } from "./color-popover";
 
 export interface ListItem {
@@ -24,6 +25,9 @@ interface ListManagerProps {
   kind: Kind;
   items: ListItem[];
   isLoading: boolean;
+  /** Loading the list failed. */
+  error?: string | null;
+  onRetry?: () => void;
   onAdd: (name: string, color: string) => Promise<void>;
   onEdit: (id: number, data: { name?: string; color?: string }) => Promise<void>;
   onRemove: (id: number) => Promise<void>;
@@ -107,7 +111,7 @@ function RowEditor({
 
 /* ─── Main component ────────────────────────────────────────────── */
 
-export function ListManager({ kind, items, isLoading, onAdd, onEdit, onRemove, selectedId, onSelect }: ListManagerProps) {
+export function ListManager({ kind, items, isLoading, error, onRetry, onAdd, onEdit, onRemove, selectedId, onSelect }: ListManagerProps) {
   const { t } = useTranslation();
   const [name, setName] = React.useState("");
   const [editingId, setEditingId] = React.useState<number | null>(null);
@@ -200,7 +204,9 @@ export function ListManager({ kind, items, isLoading, onAdd, onEdit, onRemove, s
 
       {/* List */}
       <div className="min-h-0 flex-1 border-t border-border px-2 py-2 md:overflow-y-auto xl:px-3">
-        {isLoading ? (
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} className="h-full" />
+        ) : isLoading ? (
           <div className="space-y-1 p-1">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="shimmer h-9 rounded-md" />

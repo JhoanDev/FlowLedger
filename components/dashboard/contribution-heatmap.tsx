@@ -7,6 +7,7 @@ import { Activity } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/error-state";
 import { cn } from "@/lib/utils";
 import { duration as motionDuration, ease } from "@/lib/motion";
 import { formatDate, formatDuration, formatHours, parseLocalDate, toLocalISODate, type AppLocale } from "@/lib/format";
@@ -29,6 +30,9 @@ interface ContributionHeatmapProps {
   isLoading: boolean;
   selectedDate?: string | null;
   onSelectDate?: (date: string) => void;
+  /** Load failure: replaces the body with an error state. */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 interface Cell {
@@ -80,7 +84,7 @@ function weekdayLabels(locale: AppLocale) {
   );
 }
 
-export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDate }: ContributionHeatmapProps) {
+export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDate, error, onRetry }: ContributionHeatmapProps) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const now = useNow();
@@ -129,7 +133,7 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
           <Activity className="text-primary" />
           {t("dashboard.heatmap")}
         </CardTitle>
-        {ready && (
+        {ready && !error && (
           <span className="truncate text-xs tabular-nums text-muted-foreground">
             {t("dashboard.heatmapSummary", { count: summary.sessions, hours: summary.hours })}
           </span>
@@ -137,7 +141,9 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
       </CardHeader>
 
       <CardContent className="flex min-h-0 flex-1 flex-col justify-center gap-3">
-        {!ready ? (
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : !ready ? (
           <Skeleton className="aspect-[26/8] w-full rounded-md" />
         ) : (
           <HeatmapGrid

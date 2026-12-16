@@ -1,4 +1,4 @@
-import { invokeTauri } from "@/services/tauri";
+import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockSessions } from "@/mocks/sessions";
 
 export interface CalendarDay {
@@ -54,8 +54,7 @@ export function getMockCalendarDays(year: number, month: number): CalendarDay[] 
 }
 
 export async function getCalendarDays(year: number, month: number): Promise<CalendarDay[]> {
-  const res = await invokeTauri<CalendarDay[]>("get_calendar_days", { year, month });
-  if (res) return res;
+  if (isTauri()) return invokeTauri<CalendarDay[]>("get_calendar_days", { year, month });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   return getMockCalendarDays(year, month);

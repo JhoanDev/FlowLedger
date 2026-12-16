@@ -115,8 +115,8 @@ export default function ProjectsPage() {
               onChange={setActiveTab}
               aria-label={t("projects.registry")}
               options={[
-                { value: "PROJECTS", label: <>{t("projects.projects")}{count(projects.length)}</>, icon: FolderGit2 },
-                { value: "TAGS", label: <>{t("projects.tags")}{count(tags.length)}</>, icon: TagIcon },
+                { value: "PROJECTS", label: <>{t("projects.projects")}{!projectsQuery.error && count(projects.length)}</>, icon: FolderGit2 },
+                { value: "TAGS", label: <>{t("projects.tags")}{!tagsQuery.error && count(tags.length)}</>, icon: TagIcon },
               ]}
             />
           </div>
@@ -135,6 +135,8 @@ export default function ProjectsPage() {
                   kind="project"
                   items={projects}
                   isLoading={projectsQuery.isLoading}
+                  error={projectsQuery.error}
+                  onRetry={projectsQuery.refetch}
                   onAdd={handleAddProject}
                   onEdit={handleEditProject}
                   onRemove={handleRemoveProject}
@@ -146,6 +148,8 @@ export default function ProjectsPage() {
                   kind="tag"
                   items={tags}
                   isLoading={tagsQuery.isLoading}
+                  error={tagsQuery.error}
+                  onRetry={tagsQuery.refetch}
                   onAdd={handleAddTag}
                   onEdit={handleEditTag}
                   onRemove={handleRemoveTag}

@@ -19,6 +19,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/field";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
@@ -104,7 +105,7 @@ function Row({
 /* ─── Page ──────────────────────────────────────────────────────── */
 
 export default function SettingsPage() {
-  const { settings, updateSetting } = useSettings();
+  const { settings, loadError, updateSetting } = useSettings();
   const { t } = useTranslation();
   const toast = useToast();
 
@@ -123,8 +124,12 @@ export default function SettingsPage() {
 
   const handleUpdate = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     if (!settings || settings[key] === value) return;
-    await updateSetting(key, value);
-    setSavedPulse((n) => n + 1);
+    try {
+      await updateSetting(key, value);
+      setSavedPulse((n) => n + 1);
+    } catch (err) {
+      toast.error(t("toast.settingsFailed"), err instanceof Error ? err.message : undefined);
+    }
   };
 
   const handleExport = async () => {
@@ -144,7 +149,13 @@ export default function SettingsPage() {
   };
 
   const handleWipeConfirm = async () => {
-    const ok = await wipeAllData();
+    let ok = false;
+    try {
+      ok = await wipeAllData();
+    } catch (err) {
+      toast.error(t("toast.wipeFailed"), err instanceof Error ? err.message : t("toast.tryAgain"));
+      throw err; // keeps the confirm dialog open
+    }
     if (ok) toast.success(t("toast.wipeSuccess"));
     else toast.error(t("toast.wipeFailed"), t("toast.tryAgain"));
   };
@@ -171,6 +182,12 @@ export default function SettingsPage() {
   return (
     <AppLayout title={t("settings.title")} subtitle={t("settings.subtitle")} actions={savedIndicator}>
       <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="w-full max-w-3xl space-y-8 pb-4">
+        {loadError && (
+          <FormError>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            {t("settings.loadFailed")}
+          </FormError>
+        )}
         <Section icon={Palette} title={t("settings.appearance")}>
           <Row
             label={t("settings.theme")}

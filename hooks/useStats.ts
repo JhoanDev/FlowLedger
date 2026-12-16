@@ -7,7 +7,7 @@ export function useStats() {
   const [consistencyDays, setConsistencyDays] = useState<ConsistencyDay[]>([]);
   
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchStats = useCallback(async () => {
     setIsLoading(true);
@@ -20,7 +20,7 @@ export function useStats() {
       setStreakInfo(streaks);
       setConsistencyDays(days);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Failed to fetch stats"));
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsLoading(false);
     }

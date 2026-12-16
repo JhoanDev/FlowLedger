@@ -3,12 +3,21 @@
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
 
+import { useTranslation } from "react-i18next";
 import { useSettings } from "@/providers/settings-provider";
+import { useToast } from "@/providers/toast-provider";
 import { BrandMark } from "@/components/ui/brand-mark";
 
 
 export function GlobalLoader() {
-  const { isLoading: isSettingsLoading } = useSettings();
+  const { isLoading: isSettingsLoading, loadError } = useSettings();
+  const toast = useToast();
+  const { t } = useTranslation();
+
+  // Startup continues with the defaults; say so once.
+  React.useEffect(() => {
+    if (loadError) toast.error(t("settings.loadFailed"), loadError);
+  }, [loadError, toast, t]);
   const [minTimeElapsed, setMinTimeElapsed] = React.useState(false);
 
   React.useEffect(() => {
