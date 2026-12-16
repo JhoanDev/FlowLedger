@@ -9,6 +9,14 @@ interface UseSessionTimerProps {
   onTimerComplete?: (elapsedSeconds: number) => void;
 }
 
+/** How often the display re-checks the clock (re-renders only when the second changes). */
+const SYNC_MS = 250;
+
+/**
+ * Elapsed time is derived from wall-clock timestamps, not from counting
+ * interval ticks: WebViews throttle timers while the window is hidden or
+ * minimized, and a tick counter would then record less time than passed.
+ */
 export function useSessionTimer({
   initialSeconds = 0,
   mode = "PROGRESSIVE",
@@ -17,46 +25,74 @@ export function useSessionTimer({
   const [seconds, setSeconds] = useState(initialSeconds);
   const [isActive, setIsActive] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  const tick = useCallback(() => {
-    setSeconds((prev) => {
-      if (mode === "PROGRESSIVE") return prev + 1;
+  /** Start of the current running stretch (null while paused/stopped). */
+  const runStartRef = useRef<number | null>(null);
+  /** Milliseconds from the stretches that already ended (pauses excluded). */
+  const accumulatedRef = useRef(0);
+  const onCompleteRef = useRef(onTimerComplete);
+  useEffect(() => {
+    onCompleteRef.current = onTimerComplete;
+  }, [onTimerComplete]);
 
-      const next = prev - 1;
-      if (next <= 0) {
-        setIsActive(false);
-        setIsPaused(false);
-        if (prev > 0 && onTimerComplete) {
-          setTimeout(() => onTimerComplete(initialSeconds), 0);
-        }
-        return 0;
-      }
-      return next;
-    });
-  }, [mode, initialSeconds, onTimerComplete]);
+  const elapsedSeconds = useCallback(() => {
+    const running = runStartRef.current !== null ? Date.now() - runStartRef.current : 0;
+    return Math.floor((accumulatedRef.current + running) / 1000);
+  }, []);
+
+  const sync = useCallback(() => {
+    const elapsed = elapsedSeconds();
+    if (mode === "PROGRESSIVE") {
+      setSeconds(elapsed);
+      return;
+    }
+    const remaining = Math.max(0, initialSeconds - elapsed);
+    setSeconds(remaining);
+    if (remaining === 0 && runStartRef.current !== null) {
+      runStartRef.current = null;
+      accumulatedRef.current = initialSeconds * 1000;
+      setIsActive(false);
+      setIsPaused(false);
+      if (initialSeconds > 0) setTimeout(() => onCompleteRef.current?.(initialSeconds), 0);
+    }
+  }, [mode, initialSeconds, elapsedSeconds]);
 
   useEffect(() => {
-    if (isActive && !isPaused) {
-      timerIntervalRef.current = setInterval(tick, 1000);
-    } else if (timerIntervalRef.current) {
-      clearInterval(timerIntervalRef.current);
-    }
-
+    if (!isActive || isPaused) return;
+    const interval = setInterval(sync, SYNC_MS);
+    // Catch up immediately when the window comes back from the background.
+    const onVisible = () => document.visibilityState === "visible" && sync();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [isActive, isPaused, tick]);
+  }, [isActive, isPaused, sync]);
 
   const start = useCallback(() => {
+    accumulatedRef.current = 0;
+    runStartRef.current = Date.now();
     setIsActive(true);
     setIsPaused(false);
   }, []);
 
-  const pause = useCallback(() => setIsPaused(true), []);
-  const resume = useCallback(() => setIsPaused(false), []);
+  const pause = useCallback(() => {
+    if (runStartRef.current === null) return;
+    accumulatedRef.current += Date.now() - runStartRef.current;
+    runStartRef.current = null;
+    setIsPaused(true);
+    sync();
+  }, [sync]);
+
+  const resume = useCallback(() => {
+    if (runStartRef.current !== null) return;
+    runStartRef.current = Date.now();
+    setIsPaused(false);
+  }, []);
 
   const stop = useCallback(() => {
+    runStartRef.current = null;
+    accumulatedRef.current = 0;
     setIsActive(false);
     setIsPaused(false);
     setSeconds(initialSeconds);

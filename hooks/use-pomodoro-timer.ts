@@ -11,6 +11,26 @@ interface UsePomodoroTimerProps {
   onFinish: (totalWorkSeconds: number) => void;
 }
 
+/** How often the display re-checks the clock (re-renders only when the second changes). */
+const SYNC_MS = 250;
+
+interface PomodoroConfig {
+  workSeconds: number;
+  shortBreakSeconds: number;
+  longBreakSeconds: number;
+  cyclesBeforeLongBreak: number;
+}
+
+/** Phase length in seconds (at least 1, so catching up always terminates). */
+const phaseLength = (p: PomodoroPhase, c: PomodoroConfig) =>
+  Math.max(1, p === "WORK" ? c.workSeconds : p === "SHORT_BREAK" ? c.shortBreakSeconds : c.longBreakSeconds);
+
+/**
+ * Phases end at wall-clock deadlines instead of counting interval ticks, so
+ * a throttled (hidden/minimized) window never loses time. If several phases
+ * elapsed while the window was in the background, they are all advanced on
+ * the next sync, carrying the overshoot into the current phase.
+ */
 export function usePomodoroTimer({
   workSeconds,
   shortBreakSeconds,
@@ -25,105 +45,111 @@ export function usePomodoroTimer({
   const [isActive, setIsActive] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
-  // Refs to avoid stale closures in the tick
-  const phaseRef = useRef(phase);
-  const secondsRef = useRef(seconds);
-  const completedRef = useRef(completedPomodoros);
-  const accumulatedRef = useRef(accumulatedWorkSeconds);
-  const workSecondsRef = useRef(workSeconds);
-  const shortBreakRef = useRef(shortBreakSeconds);
-  const longBreakRef = useRef(longBreakSeconds);
-  const cyclesRef = useRef(cyclesBeforeLongBreak);
+  // Refs mirror the state the clock math needs (no stale closures).
+  const phaseRef = useRef<PomodoroPhase>("WORK");
+  const completedRef = useRef(0);
+  const accumulatedRef = useRef(0);
+  /** Deadline of the current phase while running (ms). */
+  const phaseEndsAtRef = useRef<number | null>(null);
+  /** Remaining ms of the current phase while paused / before start. */
+  const remainingMsRef = useRef(workSeconds * 1000);
+
+  const configRef = useRef<PomodoroConfig>({ workSeconds, shortBreakSeconds, longBreakSeconds, cyclesBeforeLongBreak });
   const onFinishRef = useRef(onFinish);
+  useEffect(() => {
+    configRef.current = { workSeconds, shortBreakSeconds, longBreakSeconds, cyclesBeforeLongBreak };
+  }, [workSeconds, shortBreakSeconds, longBreakSeconds, cyclesBeforeLongBreak]);
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
 
-  useEffect(() => { phaseRef.current = phase; }, [phase]);
-  useEffect(() => { secondsRef.current = seconds; }, [seconds]);
-  useEffect(() => { completedRef.current = completedPomodoros; }, [completedPomodoros]);
-  useEffect(() => { accumulatedRef.current = accumulatedWorkSeconds; }, [accumulatedWorkSeconds]);
-  useEffect(() => { workSecondsRef.current = workSeconds; }, [workSeconds]);
-  useEffect(() => { shortBreakRef.current = shortBreakSeconds; }, [shortBreakSeconds]);
-  useEffect(() => { longBreakRef.current = longBreakSeconds; }, [longBreakSeconds]);
-  useEffect(() => { cyclesRef.current = cyclesBeforeLongBreak; }, [cyclesBeforeLongBreak]);
-  useEffect(() => { onFinishRef.current = onFinish; }, [onFinish]);
-
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
+  /** Moves to the next phase; returns its length in seconds. */
   const advancePhase = useCallback(() => {
-    const currentPhase = phaseRef.current;
-    const completed = completedRef.current;
-    const accumulated = accumulatedRef.current;
-
-    if (currentPhase === "WORK") {
-      const newCompleted = completed + 1;
-      const newAccumulated = accumulated + workSecondsRef.current;
-      setCompletedPomodoros(newCompleted);
-      setAccumulatedWorkSeconds(newAccumulated);
-      completedRef.current = newCompleted;
-      accumulatedRef.current = newAccumulated;
-
-      if (newCompleted % cyclesRef.current === 0) {
-        setPhase("LONG_BREAK");
-        phaseRef.current = "LONG_BREAK";
-        setSeconds(longBreakRef.current);
-      } else {
-        setPhase("SHORT_BREAK");
-        phaseRef.current = "SHORT_BREAK";
-        setSeconds(shortBreakRef.current);
-      }
+    if (phaseRef.current === "WORK") {
+      completedRef.current += 1;
+      accumulatedRef.current += configRef.current.workSeconds;
+      phaseRef.current =
+        completedRef.current % Math.max(1, configRef.current.cyclesBeforeLongBreak) === 0 ? "LONG_BREAK" : "SHORT_BREAK";
     } else {
-      setPhase("WORK");
       phaseRef.current = "WORK";
-      setSeconds(workSecondsRef.current);
     }
+    setPhase(phaseRef.current);
+    setCompletedPomodoros(completedRef.current);
+    setAccumulatedWorkSeconds(accumulatedRef.current);
+    return phaseLength(phaseRef.current, configRef.current);
   }, []);
 
-  const tick = useCallback(() => {
-    setSeconds((prev) => {
-      const next = prev - 1;
-      if (next <= 0) {
-        setTimeout(advancePhase, 0);
-        return 0;
-      }
-      return next;
-    });
+  const sync = useCallback(() => {
+    if (phaseEndsAtRef.current === null) return;
+    const now = Date.now();
+    while (phaseEndsAtRef.current <= now) {
+      phaseEndsAtRef.current += advancePhase() * 1000;
+    }
+    setSeconds(Math.ceil((phaseEndsAtRef.current - now) / 1000));
   }, [advancePhase]);
 
   useEffect(() => {
-    if (isActive && !isPaused) {
-      intervalRef.current = setInterval(tick, 1000);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
+    if (!isActive || isPaused) return;
+    const interval = setInterval(sync, SYNC_MS);
+    // Catch up immediately when the window comes back from the background.
+    const onVisible = () => document.visibilityState === "visible" && sync();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [isActive, isPaused, tick]);
+  }, [isActive, isPaused, sync]);
 
   const start = useCallback(() => {
+    phaseRef.current = "WORK";
+    completedRef.current = 0;
+    accumulatedRef.current = 0;
+    phaseEndsAtRef.current = Date.now() + configRef.current.workSeconds * 1000;
+    setPhase("WORK");
+    setCompletedPomodoros(0);
+    setAccumulatedWorkSeconds(0);
+    setSeconds(configRef.current.workSeconds);
     setIsActive(true);
     setIsPaused(false);
   }, []);
 
-  const pause = useCallback(() => setIsPaused(true), []);
-  const resume = useCallback(() => setIsPaused(false), []);
+  const pause = useCallback(() => {
+    if (phaseEndsAtRef.current === null) return;
+    sync();
+    remainingMsRef.current = Math.max(0, phaseEndsAtRef.current - Date.now());
+    phaseEndsAtRef.current = null;
+    setIsPaused(true);
+  }, [sync]);
+
+  const resume = useCallback(() => {
+    if (phaseEndsAtRef.current !== null) return;
+    phaseEndsAtRef.current = Date.now() + remainingMsRef.current;
+    setIsPaused(false);
+  }, []);
 
   const skipBreak = useCallback(() => {
     if (phaseRef.current === "WORK") return;
-    setPhase("WORK");
+    const work = configRef.current.workSeconds;
     phaseRef.current = "WORK";
-    setSeconds(workSecondsRef.current);
+    setPhase("WORK");
+    setSeconds(work);
+    if (phaseEndsAtRef.current !== null) phaseEndsAtRef.current = Date.now() + work * 1000;
+    else remainingMsRef.current = work * 1000;
   }, []);
 
   const finish = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
+    sync();
+    const remainingMs =
+      phaseEndsAtRef.current !== null ? Math.max(0, phaseEndsAtRef.current - Date.now()) : remainingMsRef.current;
+    phaseEndsAtRef.current = null;
     setIsActive(false);
 
     let total = accumulatedRef.current;
-    if (phaseRef.current === "WORK" && secondsRef.current < workSecondsRef.current) {
-      total += workSecondsRef.current - secondsRef.current;
+    if (phaseRef.current === "WORK") {
+      total += Math.round(configRef.current.workSeconds - remainingMs / 1000);
     }
     onFinishRef.current(Math.max(1, total));
-  }, []);
+  }, [sync]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);

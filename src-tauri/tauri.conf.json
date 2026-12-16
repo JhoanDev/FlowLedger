@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "FlowLedger",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "identifier": "com.flowledger.desktop",
   "build": {
     "frontendDist": "../out",
