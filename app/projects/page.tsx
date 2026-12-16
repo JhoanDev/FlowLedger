@@ -16,6 +16,7 @@ import { useToast } from "@/providers/toast-provider";
 import { getProjects, createProject, updateProject, deleteProject } from "@/services/projects";
 import { getTags, createTag, updateTag, deleteTag } from "@/services/tags";
 import type { Project, Tag } from "@/types";
+import { useIntent } from "@/lib/navigation-intent";
 
 type Tab = "PROJECTS" | "TAGS";
 
@@ -30,6 +31,13 @@ export default function ProjectsPage() {
   const [activeTab, setActiveTab] = React.useState<Tab>("PROJECTS");
   const [selectedProjectId, setSelectedProjectId] = React.useState<number | null>(null);
   const [selectedTagId, setSelectedTagId] = React.useState<number | null>(null);
+
+  // "Open project/tag X" from other screens (chips, rankings, goals...).
+  useIntent("/projects", (intent) => {
+    setActiveTab(intent.tab);
+    if (intent.tab === "PROJECTS") setSelectedProjectId(intent.projectId ?? null);
+    else setSelectedTagId(intent.tagId ?? null);
+  });
 
   React.useEffect(() => {
     if (projectsQuery.data) setProjects(projectsQuery.data);

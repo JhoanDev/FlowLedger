@@ -17,12 +17,17 @@ import { useAsync } from "@/hooks/use-async";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import type { SessionType, TimerMode, SessionStartConfig } from "@/types";
+import type { SessionPreset } from "@/lib/navigation-intent";
 
 interface SessionConfigFormProps {
   onStart?: (config: SessionStartConfig) => void;
-  /** Preselected type (e.g. from the command palette). */
-  initialType?: SessionType;
+  /** Initial values (command palette, "start session" links...). */
+  preset?: SessionPreset;
 }
+
+/** Seconds from a preset → whole minutes for the steppers (fallback when absent). */
+const toMin = (secs: number | null | undefined, fallback: number) =>
+  secs ? Math.max(1, Math.round(secs / 60)) : fallback;
 
 const collapse = {
   initial: { height: 0, opacity: 0 },
@@ -103,19 +108,19 @@ function Stepper({ label, value, unit, step, min, max, onChange }: StepperProps)
   );
 }
 
-export function SessionConfigForm({ onStart, initialType = "WORK" }: SessionConfigFormProps) {
+export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
   const { t } = useTranslation();
-  const [sessionType, setSessionType] = React.useState<SessionType>(initialType);
-  const [timerMode, setTimerMode] = React.useState<TimerMode>("PROGRESSIVE");
+  const [sessionType, setSessionType] = React.useState<SessionType>(preset?.type ?? "WORK");
+  const [timerMode, setTimerMode] = React.useState<TimerMode>(preset?.timerMode ?? "PROGRESSIVE");
 
   // Pomodoro config in minutes (converted to seconds on submit)
-  const [focusMin, setFocusMin] = React.useState(25);
-  const [shortMin, setShortMin] = React.useState(5);
-  const [longMin, setLongMin] = React.useState(15);
-  const [cycles, setCycles] = React.useState(4);
+  const [focusMin, setFocusMin] = React.useState(() => toMin(preset?.plannedDurationSeconds, 25));
+  const [shortMin, setShortMin] = React.useState(() => toMin(preset?.shortBreakSeconds, 5));
+  const [longMin, setLongMin] = React.useState(() => toMin(preset?.longBreakSeconds, 15));
+  const [cycles, setCycles] = React.useState(preset?.cyclesBeforeLongBreak ?? 4);
 
-  const [projectId, setProjectId] = React.useState<number | null>(null);
-  const [tagIds, setTagIds] = React.useState<number[]>([]);
+  const [projectId, setProjectId] = React.useState<number | null>(preset?.projectId ?? null);
+  const [tagIds, setTagIds] = React.useState<number[]>(preset?.tagIds ?? []);
   const [validationError, setValidationError] = React.useState<string | null>(null);
 
   const projects = useAsync(getProjects);

@@ -23,8 +23,8 @@ import { useActiveSession } from "@/providers/session-provider";
 import { useToast } from "@/providers/toast-provider";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
-import { consumeSessionIntent, subscribeSessionIntent, type SessionIntent } from "@/lib/session-intent";
-import type { SessionStartConfig, SessionReviewData, SessionType } from "@/types";
+import { useIntent, type SessionPreset } from "@/lib/navigation-intent";
+import type { SessionStartConfig, SessionReviewData } from "@/types";
 
 type ActivePanel = "config" | "manual";
 
@@ -97,27 +97,20 @@ export default function SessionPage() {
   const projects = useAsync(getProjects);
   const tags = useAsync(getTags);
 
-  // Command-palette intents ("Start study session", "Log past session").
-  // Ignored while a session is running so the timer is never hijacked.
-  const [presetType, setPresetType] = React.useState<SessionType | undefined>(undefined);
+  // Navigation intents (command palette, "start session" links): open a panel
+  // pre-filled. Ignored while a session is running so the timer is never hijacked.
+  const [preset, setPreset] = React.useState<SessionPreset | undefined>(undefined);
   const [presetKey, setPresetKey] = React.useState(0);
   const stateRef = React.useRef(sessionState);
   React.useLayoutEffect(() => {
     stateRef.current = sessionState;
   });
-  React.useEffect(() => {
-    const apply = (intent: SessionIntent) => {
-      if (stateRef.current !== "IDLE") return;
-      setActivePanel(intent.panel);
-      if (intent.type) {
-        setPresetType(intent.type);
-        setPresetKey((k) => k + 1);
-      }
-    };
-    const pending = consumeSessionIntent();
-    if (pending) queueMicrotask(() => apply(pending));
-    return subscribeSessionIntent(apply);
-  }, []);
+  useIntent("/session", (intent) => {
+    if (stateRef.current !== "IDLE") return;
+    setActivePanel(intent.panel);
+    setPreset(intent);
+    setPresetKey((k) => k + 1); // remount the forms with the new initial values
+  });
 
   const handleSessionStarted = (config: SessionStartConfig) => {
     // Name + colour for the sidebar mini-timer: the project (WORK) or the first tag.
@@ -198,7 +191,7 @@ export default function SessionPage() {
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "config" ? (
                     <motion.div key="config-form" {...fade} className="h-full">
-                      <SessionConfigForm key={presetKey} initialType={presetType} onStart={handleSessionStarted} />
+                      <SessionConfigForm key={presetKey} preset={preset} onStart={handleSessionStarted} />
                     </motion.div>
                   ) : (
                     <motion.div key="config-preview" {...fade} className="h-full">
@@ -217,7 +210,7 @@ export default function SessionPage() {
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "manual" ? (
                     <motion.div key="manual-form" {...fade} className="h-full">
-                      <ManualSessionForm onSaved={() => router.push("/")} />
+                      <ManualSessionForm key={presetKey} preset={preset} onSaved={() => router.push("/")} />
                     </motion.div>
                   ) : (
                     <motion.div key="manual-preview" {...fade} className="h-full">

@@ -23,9 +23,12 @@ import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import { saveManualSession } from "@/services/sessions";
 import type { SessionType } from "@/types";
+import type { SessionPreset } from "@/lib/navigation-intent";
 
 interface ManualSessionFormProps {
   onSaved?: () => void;
+  /** Initial type/project/tags (command palette, "log session" links...). */
+  preset?: SessionPreset;
 }
 
 type InputMode = "duration" | "exact";
@@ -42,13 +45,13 @@ const toMinutes = (hhmm: string) => {
   return h * 60 + m;
 };
 
-export function ManualSessionForm({ onSaved }: ManualSessionFormProps) {
+export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
   const { t } = useTranslation();
   const toast = useToast();
 
-  const [sessionType, setSessionType] = React.useState<SessionType>("WORK");
-  const [projectId, setProjectId] = React.useState<number | null>(null);
-  const [tagIds, setTagIds] = React.useState<number[]>([]);
+  const [sessionType, setSessionType] = React.useState<SessionType>(preset?.type ?? "WORK");
+  const [projectId, setProjectId] = React.useState<number | null>(preset?.projectId ?? null);
+  const [tagIds, setTagIds] = React.useState<number[]>(preset?.tagIds ?? []);
 
   const [inputMode, setInputMode] = React.useState<InputMode>("duration");
   const [durationMin, setDurationMin] = React.useState("60");

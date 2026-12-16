@@ -26,7 +26,8 @@ import { useToast } from "@/providers/toast-provider";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
-import { requestSessionIntent } from "@/lib/session-intent";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
+import type { SessionPreset } from "@/lib/navigation-intent";
 
 interface CommandItem {
   id: string;
@@ -81,6 +82,7 @@ export function CommandPalette() {
     };
   }, [isOpen]);
 
+  const navigate = useAppNavigate();
   const go = React.useCallback(
     (href: string) => {
       close();
@@ -90,9 +92,9 @@ export function CommandPalette() {
   );
 
   const commands: CommandItem[] = React.useMemo(() => {
-    const startSession = (intent: Parameters<typeof requestSessionIntent>[0]) => () => {
-      requestSessionIntent(intent);
-      go("/session");
+    const startSession = (preset: SessionPreset) => () => {
+      close();
+      navigate({ to: "/session", ...preset });
     };
     return [
       { id: "nav-dashboard", group: "navigation", label: t("nav.dashboard"), icon: LayoutDashboard, action: () => go("/") },
@@ -119,7 +121,7 @@ export function CommandPalette() {
     ];
     // settings?.theme re-evaluates the theme icon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, go, updateSetting, close, toast, settings?.theme]);
+  }, [t, go, navigate, updateSetting, close, toast, settings?.theme]);
 
   const filtered = React.useMemo(() => {
     const q = normalize(query.trim());

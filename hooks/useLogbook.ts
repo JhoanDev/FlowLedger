@@ -3,13 +3,19 @@ import { getCalendarDays, type CalendarDay } from "@/services/logbookService";
 import { getActivitiesByDate } from "@/services/dashboard"; // Reuse detailed sessions fetcher
 import type { ActivityEntry } from "@/types";
 import { isTauri } from "@/services/tauri";
-import { toLocalISODate } from "@/lib/format";
+import { parseLocalDate, toLocalISODate } from "@/lib/format";
+import { consumeIntent, subscribeIntent } from "@/lib/navigation-intent";
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** The browser preview's mock data lives in March 2026; the desktop uses the real date. */
 const referenceNow = () => (isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z"));
 const monthOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+/** Month of a local calendar day ("YYYY-MM-DD"), in the same UTC-midnight form. */
+const monthOfDay = (isoDate: string) => {
+  const d = parseLocalDate(isoDate);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1));
+};
 
 /** Rendered by the static export (no Tauri there): the client corrects it after hydration. */
 const PRERENDER_MONTH = new Date(Date.UTC(2026, 2, 1));
@@ -20,10 +26,23 @@ export function useLogbook() {
 
   // Picking the month needs isTauri(), which differs between the prerendered
   // HTML and the client: decide after hydration, before the first paint.
+  // An "open day X" intent (heatmap, consistency grid...) wins over today.
   useLayoutEffect(() => {
-    setCurrentMonth(monthOf(referenceNow()));
+    const intent = consumeIntent("/logbook");
+    setCurrentMonth(intent ? monthOfDay(intent.date) : monthOf(referenceNow()));
+    if (intent) setSelectedDate(intent.date);
     setMonthReady(true);
   }, []);
+
+  // Same intent while the Logbook is already open.
+  useEffect(
+    () =>
+      subscribeIntent("/logbook", (intent) => {
+        setCurrentMonth(monthOfDay(intent.date));
+        setSelectedDate(intent.date);
+      }),
+    []
+  );
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
