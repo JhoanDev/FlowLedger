@@ -1,6 +1,6 @@
 [package]
 name = "flowledger"
-version = "1.23.0"
+version = "1.24.0"
 description = "FlowLedger — Desktop productivity & time management app"
 authors = ["jhoanoliveira"]
 license = "MIT"

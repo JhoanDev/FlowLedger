@@ -70,6 +70,7 @@ pub fn run() {
             commands::stats::get_calendar_days,
             commands::stats::get_study_tag_ranking,
             commands::period_stats::get_period_stats,
+            commands::export::export_sessions_csv,
             // Dashboard / Activities
             commands::dashboard::get_recent_activities,
             commands::dashboard::get_activities_by_date,

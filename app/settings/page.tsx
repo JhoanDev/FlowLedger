@@ -8,6 +8,7 @@ import {
   Clock,
   Database,
   Download,
+  FileSpreadsheet,
   Monitor,
   Moon,
   Palette,
@@ -29,7 +30,7 @@ import { duration, ease, fadeUp, stagger } from "@/lib/motion";
 import { emphasize } from "@/lib/rich-text";
 import { useSettings } from "@/providers/settings-provider";
 import { useToast } from "@/providers/toast-provider";
-import { exportDataVault, importDataVault, wipeAllData } from "@/services/settingsService";
+import { exportDataVault, exportSessionsCsv, importDataVault, wipeAllData } from "@/services/settingsService";
 import type { AppSettings, DateFormatOption, LanguageOption, ThemeOption, TimeFormatOption } from "@/types";
 
 const appVersion = process.env.NEXT_PUBLIC_APP_VERSION || "";
@@ -110,6 +111,7 @@ export default function SettingsPage() {
   const toast = useToast();
 
   const [isExporting, setIsExporting] = React.useState(false);
+  const [isExportingCsv, setIsExportingCsv] = React.useState(false);
   const [isImporting, setIsImporting] = React.useState(false);
   const [showWipeDialog, setShowWipeDialog] = React.useState(false);
   const [savedPulse, setSavedPulse] = React.useState(0);
@@ -139,6 +141,14 @@ export default function SettingsPage() {
     setIsExporting(false);
     if (result === "success") toast.success(t("toast.exportSuccess"));
     else if (result === "failed") toast.error(t("toast.exportFailed"), t("toast.tryAgain"));
+  };
+
+  const handleExportCsv = async () => {
+    setIsExportingCsv(true);
+    const { status, count } = await exportSessionsCsv();
+    setIsExportingCsv(false);
+    if (status === "success") toast.success(t("toast.csvExported", { count }));
+    else if (status === "failed") toast.error(t("toast.exportFailed"), t("toast.tryAgain"));
   };
 
   const handleImport = async () => {
@@ -300,6 +310,16 @@ export default function SettingsPage() {
               <Button variant="outline" size="sm" onClick={handleExport} loading={isExporting}>
                 {!isExporting && <Upload className="h-4 w-4" />}
                 {isExporting ? t("settings.exporting") : t("settings.export")}
+              </Button>
+            }
+          />
+          <Row
+            label={t("settings.exportCsv")}
+            description={t("settings.exportCsvDesc")}
+            control={
+              <Button variant="outline" size="sm" onClick={handleExportCsv} loading={isExportingCsv}>
+                {!isExportingCsv && <FileSpreadsheet className="h-4 w-4" />}
+                {isExportingCsv ? t("settings.exporting") : t("settings.exportCsv")}
               </Button>
             }
           />

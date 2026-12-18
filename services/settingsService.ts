@@ -61,6 +61,24 @@ export async function importDataVault(): Promise<VaultResult> {
   }
 }
 
+/** Exports every completed session as a .csv file (desktop only). */
+export async function exportSessionsCsv(): Promise<{ status: VaultResult; count: number }> {
+  if (!isTauri()) return { status: "failed", count: 0 }; // no file system in the browser preview
+  try {
+    const path = await save({
+      filters: [{ name: "CSV", extensions: ["csv"] }],
+      defaultPath: `flowledger-sessions-${new Date().toISOString().split("T")[0]}.csv`,
+    });
+    if (!path) return { status: "cancelled", count: 0 };
+
+    const count = await invokeTauri<number>("export_sessions_csv", { path });
+    return { status: "success", count };
+  } catch (err) {
+    console.error("[CSV] export failed:", err);
+    return { status: "failed", count: 0 };
+  }
+}
+
 export async function wipeAllData(): Promise<boolean> {
   if (isTauri()) return invokeTauri<boolean>("wipe_all_data");
 
