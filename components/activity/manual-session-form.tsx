@@ -137,6 +137,7 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
           finishedAt: finished.toISOString(),
           rating,
           notes,
+          pauseSeconds: 0,
         },
         tagIds
       );

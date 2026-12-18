@@ -33,6 +33,8 @@ pub fn init_db(app: &tauri::App) -> Result<DbPool, Box<dyn std::error::Error>> {
             .map_err(|e| format!("Migration error: {}", e))?;
         migrations::migrate_regressive_to_pomodoro(&conn)
             .map_err(|e| format!("Migration v2 error: {}", e))?;
+        migrations::migrate_add_pause_seconds(&conn)
+            .map_err(|e| format!("Migration v3 error: {}", e))?;
     }
 
     log::info!("Database initialized at {:?}", db_path);

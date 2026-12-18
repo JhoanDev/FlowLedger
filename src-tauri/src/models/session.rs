@@ -16,6 +16,8 @@ pub struct Session {
     pub rating: Option<i64>,
     pub notes: String,
     pub created_at: String,
+    /// Seconds the user kept the timer paused (not part of `duration_seconds`).
+    pub pause_seconds: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -32,6 +34,8 @@ pub struct SaveSessionInput {
     pub finished_at: Option<String>,
     pub rating: Option<i64>,
     pub notes: String,
+    #[serde(default)]
+    pub pause_seconds: i64,
 }
 
 /// Edits a saved (COMPLETED) session. `tag_ids` replaces the session's tags.
@@ -56,6 +60,8 @@ pub struct CompleteSessionInput {
     pub finished_at: String,
     pub rating: Option<i64>,
     pub notes: String,
+    #[serde(default)]
+    pub pause_seconds: i64,
 }
 
 #[derive(Debug, Serialize)]

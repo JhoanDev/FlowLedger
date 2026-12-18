@@ -337,6 +337,11 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
                 {fmt.time(activity.startedAt)}
               </span>
               <span className="font-medium tabular-nums text-foreground">{fmt.duration(activity.durationSeconds)}</span>
+              {activity.pauseSeconds > 0 && (
+                <span className="tabular-nums" title={t("session.pausedTime")}>
+                  {t("session.pausedFor", { time: fmt.duration(activity.pauseSeconds) })}
+                </span>
+              )}
               <RatingStars rating={activity.rating} />
             </div>
           </div>

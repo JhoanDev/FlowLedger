@@ -39,6 +39,8 @@ export interface Session {
   rating: number | null; // 1-5, set on review
   notes: string;
   createdAt: string;
+  /** Seconds spent paused (not counted in durationSeconds). */
+  pauseSeconds: number;
 }
 
 export interface SessionTag {
@@ -79,6 +81,7 @@ export interface ActivityEntry {
   notes: string;
   timerMode: TimerMode;
   plannedDurationSeconds: number | null;
+  pauseSeconds: number;
 }
 
 export interface DashboardStats {
@@ -114,6 +117,7 @@ export interface CompleteSessionInput {
   finishedAt: string;
   rating: number | null;
   notes: string;
+  pauseSeconds: number;
 }
 
 /** Checkpoint status of a session that is still open. */

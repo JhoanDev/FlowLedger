@@ -150,6 +150,8 @@ const ptBR = {
     recoveryPomodoroNote: "Sessões Pomodoro não podem ser retomadas: conclua ou descarte.",
     editSession: "Editar sessão",
     editSessionDesc: "Corrija data, duração, projeto ou tags, avaliação e notas.",
+    pausedTime: "Pausado",
+    pausedFor: "{{time}} em pausa",
     repeat: "Repetir sessão",
     deleteSession: "Excluir Sessão",
     deleteSessionConfirm: "Esta sessão será excluída permanentemente. Esta ação não pode ser desfeita.",

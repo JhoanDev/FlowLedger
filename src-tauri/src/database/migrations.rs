@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     finished_at              DATETIME,
     rating                   INTEGER CHECK (rating BETWEEN 1 AND 5),
     notes                    TEXT    NOT NULL DEFAULT '',
-    created_at               DATETIME NOT NULL DEFAULT (datetime('now'))
+    created_at               DATETIME NOT NULL DEFAULT (datetime('now')),
+    pause_seconds            INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_type       ON sessions(type);
@@ -118,4 +119,63 @@ pub fn migrate_regressive_to_pomodoro(conn: &rusqlite::Connection) -> Result<(),
         COMMIT;
         PRAGMA foreign_keys = ON;
     ")
+}
+
+/// Adds `sessions.pause_seconds` to databases created before it existed.
+/// Idempotent: does nothing when the column is already there.
+pub fn migrate_add_pause_seconds(conn: &rusqlite::Connection) -> Result<(), rusqlite::Error> {
+    let has_column: bool = conn.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'pause_seconds'",
+        [],
+        |r| r.get::<_, i64>(0),
+    )? > 0;
+    if has_column {
+        return Ok(());
+    }
+    conn.execute_batch("ALTER TABLE sessions ADD COLUMN pause_seconds INTEGER NOT NULL DEFAULT 0;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    fn columns(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn.prepare("SELECT name FROM pragma_table_info('sessions')").unwrap();
+        stmt.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|r| r.unwrap()).collect()
+    }
+
+    #[test]
+    fn tc_m_pause01_fresh_database_already_has_the_column() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(CREATE_TABLES).unwrap();
+        assert!(columns(&conn).contains(&"pause_seconds".to_string()));
+        migrate_add_pause_seconds(&conn).unwrap();
+    }
+
+    #[test]
+    fn tc_m_pause02_legacy_database_gets_the_column_and_keeps_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL, project_id INTEGER, timer_mode TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'ACTIVE', planned_duration_seconds INTEGER,
+                duration_seconds INTEGER NOT NULL DEFAULT 0, started_at DATETIME NOT NULL,
+                finished_at DATETIME, rating INTEGER, notes TEXT NOT NULL DEFAULT '',
+                created_at DATETIME NOT NULL DEFAULT (datetime('now'))
+            );
+            INSERT INTO sessions (type, timer_mode, status, duration_seconds, started_at)
+            VALUES ('WORK', 'PROGRESSIVE', 'COMPLETED', 600, '2024-01-01T10:00:00');",
+        )
+        .unwrap();
+
+        migrate_add_pause_seconds(&conn).unwrap();
+        migrate_add_pause_seconds(&conn).unwrap(); // idempotent
+
+        let pause: i64 = conn
+            .query_row("SELECT pause_seconds FROM sessions", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(pause, 0);
+    }
 }

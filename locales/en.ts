@@ -150,6 +150,8 @@ const en = {
     recoveryPomodoroNote: "Pomodoro sessions can't be resumed: finish or discard it.",
     editSession: "Edit session",
     editSessionDesc: "Fix the date, duration, project or tags, rating and notes.",
+    pausedTime: "Paused",
+    pausedFor: "{{time}} paused",
     repeat: "Repeat session",
     deleteSession: "Delete Session",
     deleteSessionConfirm: "This session will be permanently deleted. This action cannot be undone.",

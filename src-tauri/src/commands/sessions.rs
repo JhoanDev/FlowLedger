@@ -20,12 +20,13 @@ fn row_to_session(row: &rusqlite::Row) -> rusqlite::Result<Session> {
         rating: row.get(9)?,
         notes: row.get(10)?,
         created_at: row.get(11)?,
+        pause_seconds: row.get(12)?,
     })
 }
 
 const SESSION_COLUMNS: &str =
     "id, type, project_id, timer_mode, status, planned_duration_seconds, \
-     duration_seconds, started_at, finished_at, rating, notes, created_at";
+     duration_seconds, started_at, finished_at, rating, notes, created_at, pause_seconds";
 
 // ─── Inner Functions (testable without Tauri State) ──────────────────────────
 
@@ -39,8 +40,8 @@ fn insert_session_inner(
 
     conn.execute(
         "INSERT INTO sessions (type, project_id, timer_mode, status, planned_duration_seconds,
-         duration_seconds, started_at, finished_at, rating, notes)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         duration_seconds, started_at, finished_at, rating, notes, pause_seconds)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         rusqlite::params![
             session.session_type,
             session.project_id,
@@ -52,6 +53,7 @@ fn insert_session_inner(
             session.finished_at,
             session.rating,
             session.notes,
+            session.pause_seconds.max(0),
         ],
     )
     .map_err(|e| format!("Insert error: {}", e))?;
@@ -78,8 +80,8 @@ fn insert_manual_session_inner(
 
     conn.execute(
         "INSERT INTO sessions (type, project_id, timer_mode, status, planned_duration_seconds,
-         duration_seconds, started_at, finished_at, rating, notes)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         duration_seconds, started_at, finished_at, rating, notes, pause_seconds)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         rusqlite::params![
             session.session_type,
             session.project_id,
@@ -91,6 +93,7 @@ fn insert_manual_session_inner(
             session.finished_at,
             session.rating,
             session.notes,
+            session.pause_seconds.max(0),
         ],
     )
     .map_err(|e| format!("Insert error: {}", e))?;
@@ -300,6 +303,7 @@ fn start_session_inner(
         finished_at: None,
         rating: None,
         notes: String::new(),
+        pause_seconds: 0,
     };
     let tx = conn
         .unchecked_transaction()
@@ -315,19 +319,21 @@ fn update_session_progress_inner(
     session_id: i64,
     status: &str,
     duration_seconds: i64,
+    pause_seconds: i64,
 ) -> Result<(), String> {
     if status != "ACTIVE" && status != "PAUSED" {
         return Err(format!("Invalid progress status: {}", status));
     }
-    if duration_seconds < 0 {
+    if duration_seconds < 0 || pause_seconds < 0 {
         return Err("Duration cannot be negative".to_string());
     }
     let sql = format!(
-        "UPDATE sessions SET status = ?1, duration_seconds = ?2 WHERE id = ?3 AND status IN {}",
+        "UPDATE sessions SET status = ?1, duration_seconds = ?2, pause_seconds = ?3
+         WHERE id = ?4 AND status IN {}",
         OPEN_STATUSES
     );
     let affected = conn
-        .execute(&sql, rusqlite::params![status, duration_seconds, session_id])
+        .execute(&sql, rusqlite::params![status, duration_seconds, pause_seconds, session_id])
         .map_err(|e| format!("Update error: {}", e))?;
     if affected == 0 {
         return Err(format!("Session {} is not open", session_id));
@@ -346,8 +352,9 @@ fn complete_session_inner(
     }
     let sql = format!(
         "UPDATE sessions
-         SET status = 'COMPLETED', duration_seconds = ?1, finished_at = ?2, rating = ?3, notes = ?4
-         WHERE id = ?5 AND status IN {}",
+         SET status = 'COMPLETED', duration_seconds = ?1, finished_at = ?2, rating = ?3, notes = ?4,
+             pause_seconds = ?5
+         WHERE id = ?6 AND status IN {}",
         OPEN_STATUSES
     );
     let affected = conn
@@ -358,6 +365,7 @@ fn complete_session_inner(
                 input.finished_at,
                 input.rating,
                 input.notes,
+                input.pause_seconds.max(0),
                 session_id
             ],
         )
@@ -510,9 +518,10 @@ pub fn update_session_progress(
     session_id: i64,
     status: String,
     duration_seconds: i64,
+    pause_seconds: Option<i64>,
 ) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-    update_session_progress_inner(&conn, session_id, &status, duration_seconds)
+    update_session_progress_inner(&conn, session_id, &status, duration_seconds, pause_seconds.unwrap_or(0))
 }
 
 #[tauri::command(async)]
@@ -583,6 +592,7 @@ mod tests {
             finished_at: None,
             rating: None,
             notes: "".into(),
+            pause_seconds: 0,
         }
     }
 
@@ -598,6 +608,7 @@ mod tests {
             finished_at: None,
             rating: None,
             notes: "".into(),
+            pause_seconds: 0,
         }
     }
 
@@ -1005,6 +1016,7 @@ mod tests {
             finished_at: "2024-06-01T11:00:00".into(),
             rating: Some(4),
             notes: "foco bom".into(),
+            pause_seconds: 0,
         }
     }
 
@@ -1058,14 +1070,14 @@ mod tests {
         let conn = setup();
         let tid = insert_tag(&conn, "Rust");
         let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
-        update_session_progress_inner(&conn, s.id, "PAUSED", 300).unwrap();
+        update_session_progress_inner(&conn, s.id, "PAUSED", 300, 0).unwrap();
         let (status, dur): (String, i64) = conn
             .query_row("SELECT status, duration_seconds FROM sessions WHERE id = ?1", rusqlite::params![s.id], |r| {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .unwrap();
         assert_eq!((status.as_str(), dur), ("PAUSED", 300));
-        update_session_progress_inner(&conn, s.id, "ACTIVE", 330).unwrap();
+        update_session_progress_inner(&conn, s.id, "ACTIVE", 330, 0).unwrap();
         assert_eq!(status_of(&conn, s.id), "ACTIVE");
     }
 
@@ -1074,9 +1086,9 @@ mod tests {
         let conn = setup();
         let tid = insert_tag(&conn, "Rust");
         let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
-        assert!(update_session_progress_inner(&conn, s.id, "COMPLETED", 10).is_err());
-        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", -1).is_err());
-        assert!(update_session_progress_inner(&conn, 999, "ACTIVE", 10).is_err(), "sessão inexistente");
+        assert!(update_session_progress_inner(&conn, s.id, "COMPLETED", 10, 0).is_err());
+        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", -1, 0).is_err());
+        assert!(update_session_progress_inner(&conn, 999, "ACTIVE", 10, 0).is_err(), "sessão inexistente");
     }
 
     #[test]
@@ -1098,7 +1110,7 @@ mod tests {
         let tid = insert_tag(&conn, "Rust");
         let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
         complete_session_inner(&conn, s.id, &review(60)).unwrap();
-        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", 10).is_err());
+        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", 10, 0).is_err());
         assert!(complete_session_inner(&conn, s.id, &review(60)).is_err());
         assert!(cancel_session_inner(&conn, s.id).is_err());
     }
@@ -1117,7 +1129,7 @@ mod tests {
         let conn = setup();
         let tid = insert_tag(&conn, "Rust");
         let s = start_session_inner(&conn, &study_input(), &[tid]).unwrap();
-        update_session_progress_inner(&conn, s.id, "PAUSED", 900).unwrap();
+        update_session_progress_inner(&conn, s.id, "PAUSED", 900, 0).unwrap();
         cancel_session_inner(&conn, s.id).unwrap();
         assert_eq!(status_of(&conn, s.id), "CANCELLED");
         let completed: i64 = conn
@@ -1280,5 +1292,29 @@ mod tests {
         .unwrap();
         let active = conn.last_insert_rowid();
         assert!(update_session_inner(&conn, active, &edit("WORK", Some(p), vec![])).is_err());
+    }
+
+    #[test]
+    fn tc_s_pause01_progress_and_completion_store_pause_seconds() {
+        let conn = setup();
+        let s = start_session_inner(&conn, &work_input(Some(insert_project(&conn, "A"))), &[]).unwrap();
+        assert_eq!(s.pause_seconds, 0);
+
+        update_session_progress_inner(&conn, s.id, "PAUSED", 300, 45).unwrap();
+        let open = get_open_session_inner(&conn).unwrap().unwrap();
+        assert_eq!(open.session.pause_seconds, 45);
+
+        let mut input = review(600);
+        input.pause_seconds = 90;
+        let done = complete_session_inner(&conn, s.id, &input).unwrap();
+        assert_eq!(done.pause_seconds, 90);
+        assert_eq!(done.duration_seconds, 600, "pauses are not part of the active duration");
+    }
+
+    #[test]
+    fn tc_s_pause02_negative_pause_is_rejected() {
+        let conn = setup();
+        let s = start_session_inner(&conn, &work_input(Some(insert_project(&conn, "A"))), &[]).unwrap();
+        assert!(update_session_progress_inner(&conn, s.id, "ACTIVE", 10, -1).is_err());
     }
 }

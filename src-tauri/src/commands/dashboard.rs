@@ -42,7 +42,7 @@ fn query_activities(
     let sql = format!(
         "SELECT s.id, s.type, p.name, p.color,
                 s.duration_seconds, s.started_at, s.rating, s.notes, s.project_id,
-                s.timer_mode, s.planned_duration_seconds
+                s.timer_mode, s.planned_duration_seconds, s.pause_seconds
          FROM sessions s
          LEFT JOIN projects p ON s.project_id = p.id
          WHERE s.status = 'COMPLETED' {}
@@ -67,13 +67,14 @@ fn query_activities(
                 row.get::<_, Option<i64>>(8)?,
                 row.get::<_, String>(9)?,
                 row.get::<_, Option<i64>>(10)?,
+                row.get::<_, i64>(11)?,
             ))
         })
         .map_err(|e| format!("Query error: {}", e))?;
 
     let mut entries = Vec::new();
     for row in rows {
-        let (id, entry_type, project_name, project_color, duration, started_at, rating, notes, project_id, timer_mode, planned_duration_seconds) =
+        let (id, entry_type, project_name, project_color, duration, started_at, rating, notes, project_id, timer_mode, planned_duration_seconds, pause_seconds) =
             row.map_err(|e| format!("Row error: {}", e))?;
 
         let tags = fetch_tags_for_session(conn, id);
@@ -91,6 +92,7 @@ fn query_activities(
             notes,
             timer_mode,
             planned_duration_seconds,
+            pause_seconds,
         });
     }
 

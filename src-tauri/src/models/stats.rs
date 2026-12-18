@@ -66,6 +66,7 @@ pub struct ActivityEntry {
     pub notes: String,
     pub timer_mode: String,
     pub planned_duration_seconds: Option<i64>,
+    pub pause_seconds: i64,
 }
 
 #[derive(Debug, Serialize)]

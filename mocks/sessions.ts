@@ -20,6 +20,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 8100, // 2h 15m
+    pauseSeconds: 0,
     startedAt: "2026-03-18T08:00:00Z",
     finishedAt: "2026-03-18T10:15:00Z",
     rating: 4,
@@ -34,6 +35,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 2700,
     durationSeconds: 2700, // 45m
+    pauseSeconds: 0,
     startedAt: "2026-03-18T14:00:00Z",
     finishedAt: "2026-03-18T14:45:00Z",
     rating: 3,
@@ -48,6 +50,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-03-18T16:00:00Z",
     finishedAt: "2026-03-18T17:00:00Z",
     rating: 4,
@@ -64,6 +67,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-17T09:00:00Z",
     finishedAt: "2026-03-17T10:30:00Z",
     rating: 5,
@@ -78,6 +82,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 4200, // 1h 10m
+    pauseSeconds: 0,
     startedAt: "2026-03-17T15:00:00Z",
     finishedAt: "2026-03-17T16:10:00Z",
     rating: 4,
@@ -94,6 +99,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-03-16T08:30:00Z",
     finishedAt: "2026-03-16T11:30:00Z",
     rating: 4,
@@ -108,6 +114,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-16T14:00:00Z",
     finishedAt: "2026-03-16T16:00:00Z",
     rating: 3,
@@ -128,6 +135,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 5400,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-15T10:00:00Z",
     finishedAt: "2026-03-15T11:30:00Z",
     rating: 5,
@@ -142,6 +150,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-03-15T14:00:00Z",
     finishedAt: "2026-03-15T15:00:00Z",
     rating: 4,
@@ -158,6 +167,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 9000, // 2h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-14T08:00:00Z",
     finishedAt: "2026-03-14T10:30:00Z",
     rating: 4,
@@ -172,6 +182,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-03-14T16:00:00Z",
     finishedAt: "2026-03-14T17:00:00Z",
     rating: 3,
@@ -188,6 +199,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-03-13T08:00:00Z",
     finishedAt: "2026-03-13T11:00:00Z",
     rating: 5,
@@ -202,6 +214,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-13T14:00:00Z",
     finishedAt: "2026-03-13T15:30:00Z",
     rating: 3,
@@ -218,6 +231,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 3600,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-03-12T10:00:00Z",
     finishedAt: "2026-03-12T11:00:00Z",
     rating: 4,
@@ -232,6 +246,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-12T14:00:00Z",
     finishedAt: "2026-03-12T16:00:00Z",
     rating: 4,
@@ -248,6 +263,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-03-11T08:00:00Z",
     finishedAt: "2026-03-11T11:00:00Z",
     rating: 5,
@@ -262,6 +278,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-11T15:00:00Z",
     finishedAt: "2026-03-11T16:30:00Z",
     rating: 4,
@@ -278,6 +295,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-10T10:00:00Z",
     finishedAt: "2026-03-10T11:30:00Z",
     rating: 4,
@@ -292,6 +310,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-10T14:00:00Z",
     finishedAt: "2026-03-10T16:00:00Z",
     rating: 4,
@@ -308,6 +327,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-09T09:00:00Z",
     finishedAt: "2026-03-09T11:00:00Z",
     rating: 4,
@@ -322,6 +342,7 @@ export const mockSessions: Session[] = [
     status: "CANCELLED",
     plannedDurationSeconds: null,
     durationSeconds: 1800, // 30m (cancelled early)
+    pauseSeconds: 0,
     startedAt: "2026-03-09T14:00:00Z",
     finishedAt: "2026-03-09T14:30:00Z",
     rating: null,
@@ -342,6 +363,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-08T08:00:00Z",
     finishedAt: "2026-03-08T09:30:00Z",
     rating: 4,
@@ -356,6 +378,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 2700,
     durationSeconds: 2700, // 45m
+    pauseSeconds: 0,
     startedAt: "2026-03-08T15:00:00Z",
     finishedAt: "2026-03-08T15:45:00Z",
     rating: 3,
@@ -372,6 +395,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 9000, // 2h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-07T08:00:00Z",
     finishedAt: "2026-03-07T10:30:00Z",
     rating: 5,
@@ -386,6 +410,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-07T14:00:00Z",
     finishedAt: "2026-03-07T16:00:00Z",
     rating: 5,
@@ -402,6 +427,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-03-06T08:00:00Z",
     finishedAt: "2026-03-06T11:00:00Z",
     rating: 5,
@@ -416,6 +442,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 3600,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-03-06T15:00:00Z",
     finishedAt: "2026-03-06T16:00:00Z",
     rating: 4,
@@ -432,6 +459,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-05T09:00:00Z",
     finishedAt: "2026-03-05T10:30:00Z",
     rating: 3,
@@ -446,6 +474,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-05T14:00:00Z",
     finishedAt: "2026-03-05T16:00:00Z",
     rating: 4,
@@ -462,6 +491,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 9000, // 2h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-04T08:00:00Z",
     finishedAt: "2026-03-04T10:30:00Z",
     rating: 4,
@@ -476,6 +506,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-04T15:00:00Z",
     finishedAt: "2026-03-04T16:30:00Z",
     rating: 4,
@@ -492,6 +523,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-03T09:00:00Z",
     finishedAt: "2026-03-03T11:00:00Z",
     rating: 4,
@@ -506,6 +538,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 5400,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-03T14:00:00Z",
     finishedAt: "2026-03-03T15:30:00Z",
     rating: 5,
@@ -522,6 +555,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-03-02T08:00:00Z",
     finishedAt: "2026-03-02T09:30:00Z",
     rating: 4,
@@ -536,6 +570,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-03-02T15:00:00Z",
     finishedAt: "2026-03-02T16:00:00Z",
     rating: 3,
@@ -556,6 +591,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 7200,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-03-01T10:00:00Z",
     finishedAt: "2026-03-01T12:00:00Z",
     rating: 5,
@@ -572,6 +608,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-02-28T08:00:00Z",
     finishedAt: "2026-02-28T11:00:00Z",
     rating: 5,
@@ -586,6 +623,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-28T14:00:00Z",
     finishedAt: "2026-02-28T15:30:00Z",
     rating: 4,
@@ -602,6 +640,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 4500, // 1h 15m
+    pauseSeconds: 0,
     startedAt: "2026-02-27T10:00:00Z",
     finishedAt: "2026-02-27T11:15:00Z",
     rating: 4,
@@ -616,6 +655,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-02-27T14:00:00Z",
     finishedAt: "2026-02-27T15:00:00Z",
     rating: 3,
@@ -632,6 +672,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 9000, // 2h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-26T08:00:00Z",
     finishedAt: "2026-02-26T10:30:00Z",
     rating: 4,
@@ -646,6 +687,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 3600,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-02-26T16:00:00Z",
     finishedAt: "2026-02-26T17:00:00Z",
     rating: 4,
@@ -662,6 +704,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-02-25T08:00:00Z",
     finishedAt: "2026-02-25T10:00:00Z",
     rating: 4,
@@ -676,6 +719,7 @@ export const mockSessions: Session[] = [
     status: "CANCELLED",
     plannedDurationSeconds: null,
     durationSeconds: 900, // 15m (cancelled — interruption)
+    pauseSeconds: 0,
     startedAt: "2026-02-25T15:00:00Z",
     finishedAt: "2026-02-25T15:15:00Z",
     rating: null,
@@ -692,6 +736,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-24T09:00:00Z",
     finishedAt: "2026-02-24T10:30:00Z",
     rating: 4,
@@ -706,6 +751,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 5400,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-24T14:00:00Z",
     finishedAt: "2026-02-24T15:30:00Z",
     rating: 5,
@@ -722,6 +768,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-02-23T08:00:00Z",
     finishedAt: "2026-02-23T11:00:00Z",
     rating: 5,
@@ -742,6 +789,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-22T10:00:00Z",
     finishedAt: "2026-02-22T11:30:00Z",
     rating: 4,
@@ -758,6 +806,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-02-20T08:00:00Z",
     finishedAt: "2026-02-20T10:00:00Z",
     rating: 4,
@@ -772,6 +821,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 2700,
     durationSeconds: 2700, // 45m
+    pauseSeconds: 0,
     startedAt: "2026-02-20T16:00:00Z",
     finishedAt: "2026-02-20T16:45:00Z",
     rating: 3,
@@ -788,6 +838,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-02-19T08:00:00Z",
     finishedAt: "2026-02-19T11:00:00Z",
     rating: 5,
@@ -804,6 +855,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-02-18T09:00:00Z",
     finishedAt: "2026-02-18T10:00:00Z",
     rating: 4,
@@ -818,6 +870,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 4500, // 1h 15m
+    pauseSeconds: 0,
     startedAt: "2026-02-18T14:00:00Z",
     finishedAt: "2026-02-18T15:15:00Z",
     rating: 4,
@@ -834,6 +887,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 9000, // 2h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-17T08:00:00Z",
     finishedAt: "2026-02-17T10:30:00Z",
     rating: 4,
@@ -854,6 +908,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 10800, // 3h
+    pauseSeconds: 0,
     startedAt: "2026-02-14T08:00:00Z",
     finishedAt: "2026-02-14T11:00:00Z",
     rating: 5,
@@ -870,6 +925,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-02-13T10:00:00Z",
     finishedAt: "2026-02-13T12:00:00Z",
     rating: 5,
@@ -886,6 +942,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 5400, // 1h 30m
+    pauseSeconds: 0,
     startedAt: "2026-02-12T09:00:00Z",
     finishedAt: "2026-02-12T10:30:00Z",
     rating: 3,
@@ -900,6 +957,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: 3600,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-02-12T15:00:00Z",
     finishedAt: "2026-02-12T16:00:00Z",
     rating: 4,
@@ -916,6 +974,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 7200, // 2h
+    pauseSeconds: 0,
     startedAt: "2026-02-10T08:00:00Z",
     finishedAt: "2026-02-10T10:00:00Z",
     rating: 4,
@@ -930,6 +989,7 @@ export const mockSessions: Session[] = [
     status: "COMPLETED",
     plannedDurationSeconds: null,
     durationSeconds: 3600, // 1h
+    pauseSeconds: 0,
     startedAt: "2026-02-10T15:00:00Z",
     finishedAt: "2026-02-10T16:00:00Z",
     rating: 3,

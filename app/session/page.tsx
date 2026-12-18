@@ -92,7 +92,7 @@ export default function SessionPage() {
   const navigateTo = useAppNavigate();
   const fmt = useFormatters();
   const session = useActiveSession();
-  const { state: sessionState, config: sessionConfig, startedAt, finishedAt, elapsedSeconds } = session;
+  const { state: sessionState, config: sessionConfig, startedAt, finishedAt, elapsedSeconds, pauseSeconds } = session;
 
   const [activePanel, setActivePanel] = React.useState<ActivePanel>("config");
 
@@ -174,10 +174,11 @@ export default function SessionPage() {
   );
 
   const summary = startedAt && finishedAt && (
-    <dl className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-muted/30">
+    <dl className={cn("grid divide-x divide-border rounded-lg border border-border bg-muted/30", pauseSeconds > 0 ? "grid-cols-4" : "grid-cols-3")}>
       {[
         { label: t("session.startedAt"), value: fmt.time(startedAt.toISOString()) },
         { label: t("session.finishedAt"), value: fmt.time(finishedAt.toISOString()) },
+        ...(pauseSeconds > 0 ? [{ label: t("session.pausedTime"), value: formatDuration(pauseSeconds), strong: false }] : []),
         { label: t("session.totalTime"), value: formatDuration(computeDuration(finishedAt)), strong: true },
       ].map((row) => (
         <div key={row.label} className="px-3 py-2.5 text-center">

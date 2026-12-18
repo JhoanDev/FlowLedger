@@ -178,14 +178,16 @@ export async function startSession(
 export async function updateSessionProgress(
   sessionId: number,
   status: OpenSessionStatus,
-  durationSeconds: number
+  durationSeconds: number,
+  pauseSeconds = 0
 ): Promise<void> {
-  if (isTauri()) return invokeTauri<void>("update_session_progress", { sessionId, status, durationSeconds });
+  if (isTauri()) return invokeTauri<void>("update_session_progress", { sessionId, status, durationSeconds, pauseSeconds });
 
   const session = mockSessions.find((s) => s.id === sessionId);
   if (session) {
     session.status = status;
     session.durationSeconds = durationSeconds;
+    session.pauseSeconds = pauseSeconds;
   }
 }
 

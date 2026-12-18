@@ -58,6 +58,8 @@ interface ActiveSessionValue {
   finishedAt: Date | null;
   /** Timer-measured duration once the session ended (pauses excluded). */
   elapsedSeconds: number | null;
+  /** Seconds spent paused, frozen once the session ended (review step). */
+  pauseSeconds: number;
   start: (config: SessionStartConfig, label?: SessionLabel | null) => void;
   pause: () => void;
   resume: () => void;
@@ -116,6 +118,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [startedAt, setStartedAt] = React.useState<Date | null>(null);
   const [finishedAt, setFinishedAt] = React.useState<Date | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = React.useState<number | null>(null);
+  const [pauseSeconds, setPauseSeconds] = React.useState(0);
   /** Row id once the start was persisted (null while pending or if it failed). */
   const [sessionId, setSessionId] = React.useState<number | null>(null);
   const sessionIdRef = React.useRef<number | null>(null);
@@ -126,22 +129,45 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const startToken = React.useRef(0);
   const [recovered, setRecovered] = React.useState<SessionWithRelations | null>(null);
 
+  /** Time spent paused: closed pauses + the one in progress (null when not paused). */
+  const pausedMsRef = React.useRef(0);
+  const pauseStartRef = React.useRef<number | null>(null);
+  const getPauseSeconds = React.useCallback(
+    () => Math.floor((pausedMsRef.current + (pauseStartRef.current !== null ? Date.now() - pauseStartRef.current : 0)) / 1000),
+    []
+  );
+  const openPause = React.useCallback(() => {
+    if (pauseStartRef.current === null) pauseStartRef.current = Date.now();
+  }, []);
+  /** Ends the pause in progress, adding it to the total. */
+  const closePause = React.useCallback(() => {
+    if (pauseStartRef.current === null) return;
+    pausedMsRef.current += Date.now() - pauseStartRef.current;
+    pauseStartRef.current = null;
+  }, []);
+  const clearPauses = React.useCallback((initialSeconds = 0) => {
+    pausedMsRef.current = initialSeconds * 1000;
+    pauseStartRef.current = null;
+  }, []);
+
   const checkpoint = React.useCallback((status: OpenSessionStatus, durationSeconds: number) => {
     const id = sessionIdRef.current;
     if (id === null) return;
-    updateSessionProgress(id, status, durationSeconds).catch((err) =>
+    updateSessionProgress(id, status, durationSeconds, getPauseSeconds()).catch((err) =>
       console.warn("Session checkpoint failed:", err)
     );
-  }, []);
+  }, [getPauseSeconds]);
 
   const handleFinished = React.useCallback(
     (secs: number) => {
+      closePause(); // a pause still open when the session ends stops counting
+      setPauseSeconds(getPauseSeconds());
       setElapsedSeconds(secs);
       setFinishedAt(new Date());
       setState("REVIEW");
       checkpoint("PAUSED", secs); // the final duration survives a crash during the review
     },
-    [checkpoint]
+    [checkpoint, closePause, getPauseSeconds]
   );
 
   const isPomodoro = config?.timerMode === "POMODORO";
@@ -177,6 +203,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setElapsedSeconds(null);
       setSessionId(null);
       setState("ACTIVE");
+      clearPauses();
       if (next.timerMode === "POMODORO") startPomodoro(pomodoroConfigOf(next));
       else startProgressive();
 
@@ -193,6 +220,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           finishedAt: null,
           rating: null,
           notes: "",
+          pauseSeconds: 0,
         },
         next.tagIds
       )
@@ -208,17 +236,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           }
         });
     },
-    [startPomodoro, startProgressive, toast, t]
+    [startPomodoro, startProgressive, clearPauses, toast, t]
   );
 
-  const pause = React.useCallback(
-    () => (isPomodoro ? pausePomodoro() : pauseProgressive()),
-    [isPomodoro, pausePomodoro, pauseProgressive]
-  );
-  const resume = React.useCallback(
-    () => (isPomodoro ? resumePomodoro() : resumeProgressive()),
-    [isPomodoro, resumePomodoro, resumeProgressive]
-  );
+  const pause = React.useCallback(() => {
+    openPause();
+    return isPomodoro ? pausePomodoro() : pauseProgressive();
+  }, [isPomodoro, pausePomodoro, pauseProgressive, openPause]);
+  const resume = React.useCallback(() => {
+    closePause();
+    return isPomodoro ? resumePomodoro() : resumeProgressive();
+  }, [isPomodoro, resumePomodoro, resumeProgressive, closePause]);
 
   const end = React.useCallback(() => {
     if (isPomodoro) {
@@ -240,7 +268,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setStartedAt(null);
     setFinishedAt(null);
     setElapsedSeconds(null);
-  }, [stopProgressive]);
+    setPauseSeconds(0);
+    clearPauses();
+  }, [stopProgressive, clearPauses]);
 
   // ── Clock (changes every second) ──
   const engine = isPomodoro ? pomodoro : progressive;
@@ -306,6 +336,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           finishedAt: end.toISOString(),
           rating: review.rating,
           notes: review.notes || "",
+          pauseSeconds: getPauseSeconds(),
         });
       } else {
         // The start was never persisted: insert the finished session now.
@@ -321,6 +352,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
             finishedAt: end.toISOString(),
             rating: review.rating,
             notes: review.notes || "",
+            pauseSeconds: getPauseSeconds(),
           },
           config.tagIds
         );
@@ -328,7 +360,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       reset();
       emitSessionsChanged();
     },
-    [config, startedAt, finishedAt, elapsedSeconds, reset]
+    [config, startedAt, finishedAt, elapsedSeconds, reset, getPauseSeconds]
   );
 
   const discard = React.useCallback(async () => {
@@ -338,8 +370,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [reset]);
 
   const session = React.useMemo<ActiveSessionValue>(
-    () => ({ state, config, label, startedAt, finishedAt, elapsedSeconds, start, pause, resume, toggle, end, skipBreak, save, discard }),
-    [state, config, label, startedAt, finishedAt, elapsedSeconds, start, pause, resume, toggle, end, skipBreak, save, discard]
+    () => ({ state, config, label, startedAt, finishedAt, elapsedSeconds, pauseSeconds, start, pause, resume, toggle, end, skipBreak, save, discard }),
+    [state, config, label, startedAt, finishedAt, elapsedSeconds, pauseSeconds, start, pause, resume, toggle, end, skipBreak, save, discard]
   );
 
   // ── Persistence while running ──
@@ -389,8 +421,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setLabel(named ? { name: named.name, color: named.color } : null);
     setStartedAt(new Date(open.startedAt));
     setSessionId(open.id);
+    clearPauses(open.pauseSeconds ?? 0);
     setRecovered(null);
-  }, []);
+  }, [clearPauses]);
 
   const resumeRecovered = React.useCallback(() => {
     if (!recovered) return;
@@ -407,6 +440,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const secs = Math.max(1, recovered.durationSeconds);
     adoptRecovered(recovered);
     setElapsedSeconds(secs);
+    setPauseSeconds(recovered.pauseSeconds ?? 0);
     setFinishedAt(new Date(new Date(recovered.startedAt).getTime() + secs * 1000));
     setState("REVIEW");
     router.push("/session");
