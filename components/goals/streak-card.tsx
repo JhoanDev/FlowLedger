@@ -29,16 +29,16 @@ function StreakStat({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-1 items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
-      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", iconClass)} aria-hidden>
-        <Icon className="h-5 w-5" />
+    <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-border bg-muted/30 p-3 @xs:p-4">
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", iconClass)} aria-hidden>
+        <Icon className="h-[18px] w-[18px]" />
       </span>
       <div className="min-w-0">
         <p className="truncate text-xs text-muted-foreground">{label}</p>
         {isLoading || value === undefined ? (
           <div className="shimmer mt-1 h-7 w-20 rounded" />
         ) : (
-          <p className="text-2xl font-semibold leading-8 tracking-tight tabular-nums">
+          <p className="whitespace-nowrap text-xl font-semibold leading-8 tracking-tight tabular-nums">
             {t("dashboard.daysCount", { count: value })}
           </p>
         )}
@@ -62,22 +62,24 @@ export function StreakCard({ data, isLoading, error, onRetry }: StreakCardProps)
           <ErrorState message={error} onRetry={onRetry} />
         </CardContent>
       ) : (
-      <CardContent className="flex flex-1 flex-col gap-3 sm:flex-row">
-        <StreakStat
-          icon={Flame}
-          iconClass="bg-warning/15 text-warning"
-          label={t("goals.currentStreak")}
-          value={data?.currentStreak}
-          isLoading={isLoading || !data}
-        />
-        <StreakStat
-          icon={Trophy}
-          iconClass="bg-primary-muted text-primary-muted-foreground"
-          label={t("goals.bestStreak")}
-          value={data?.bestStreak}
-          isLoading={isLoading || !data}
-        />
-      </CardContent>
+        <CardContent className="@container flex flex-1 flex-col">
+          <div className="flex flex-1 gap-3">
+            <StreakStat
+              icon={Flame}
+              iconClass="bg-warning/15 text-warning"
+              label={t("goals.currentStreak")}
+              value={data?.currentStreak}
+              isLoading={isLoading || !data}
+            />
+            <StreakStat
+              icon={Trophy}
+              iconClass="bg-primary-muted text-primary-muted-foreground"
+              label={t("goals.bestStreak")}
+              value={data?.bestStreak}
+              isLoading={isLoading || !data}
+            />
+          </div>
+        </CardContent>
       )}
     </Card>
   );

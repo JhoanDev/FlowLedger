@@ -117,6 +117,7 @@ export default function Dashboard() {
 
   return (
     <AppLayout
+      fit
       title={t("dashboard.title")}
       subtitle={subtitle}
       actions={
@@ -130,12 +131,13 @@ export default function Dashboard() {
         variants={stagger(0.05)}
         initial="hidden"
         animate="show"
-        className="flex flex-col gap-3 md:h-full md:min-h-[700px] xl:gap-4"
+        className="grid grid-cols-[minmax(0,1fr)] gap-3 desktop:h-full desktop:grid-rows-[auto_minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-4"
       >
         <StatTiles stats={stats.data} isLoading={stats.isLoading} error={stats.error} onRetry={stats.refetch} />
 
-        <div className="grid grid-cols-1 gap-3 md:min-h-0 md:flex-1 md:grid-cols-3 md:grid-rows-[auto_minmax(0,1fr)] xl:gap-4">
-          <motion.div variants={fadeUp} className="min-w-0 md:col-span-2">
+        {/* Desktop: the two content rows share the free height; lists scroll inside their card. */}
+        <div className="grid grid-cols-1 gap-3 desktop:min-h-0 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-4">
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
             <ContributionHeatmap
               data={heatmap.data}
               isLoading={heatmap.isLoading}
@@ -146,8 +148,7 @@ export default function Dashboard() {
             />
           </motion.div>
 
-          {/* contain-size: the list must not dictate the row height (the heatmap does). */}
-          <motion.div variants={fadeUp} className="min-h-0 min-w-0 md:contain-size">
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
             <RecentActivity
               data={selectedDate ? selectedActivities : activities.data}
               isLoading={selectedDate ? isLoadingSelected : activities.isLoading}
@@ -177,7 +178,9 @@ export default function Dashboard() {
               }
             />
           </motion.div>
+        </div>
 
+        <div className="grid grid-cols-1 gap-3 desktop:min-h-0 @2xl:grid-cols-2 @3xl:grid-cols-3 xl:gap-4">
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">
             <DistributionChartCard data={workDist.data} isLoading={workDist.isLoading} error={workDist.error} onRetry={workDist.refetch} />
           </motion.div>
@@ -186,7 +189,7 @@ export default function Dashboard() {
             <StudyTagRanking data={studyTags.data} isLoading={studyTags.isLoading} error={studyTags.error} onRetry={studyTags.refetch} />
           </motion.div>
 
-          <motion.div variants={fadeUp} className="min-h-0 min-w-0">
+          <motion.div variants={fadeUp} className="min-h-0 min-w-0 @2xl:col-span-2 @3xl:col-span-1">
             <TopRatedRanking
               workItems={topRatedWork.data || []}
               studyItems={topRatedStudy.data || []}

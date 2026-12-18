@@ -167,7 +167,7 @@ export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
   return (
     <Card
       className={cn(
-        "flex h-auto flex-col transition-colors duration-500 lg:h-full",
+        "flex h-full flex-col transition-colors duration-500",
         sessionType === "STUDY" ? "theme-study" : "theme-work"
       )}
     >
@@ -179,7 +179,7 @@ export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
         <CardDescription>{t("session.configureTimer")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 md:overflow-y-auto">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 @4xl:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={handleTypeChange} />
 
         <Field label={t("session.timerMode")}>
@@ -198,8 +198,8 @@ export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
         <AnimatePresence initial={false}>
           {timerMode === "POMODORO" && (
             <motion.div key="pomodoro" {...collapse} className="-mt-2 shrink-0 overflow-hidden">
-              <div className="space-y-2.5 rounded-lg border border-border bg-muted/30 p-3">
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="@container space-y-2.5 rounded-lg border border-border bg-muted/30 p-3">
+                <div className="grid grid-cols-2 gap-2.5 @sm:grid-cols-4">
                   <Stepper label={t("session.pomodoroFocus")} value={focusMin} unit={min} step={5} min={shortMin + 1} max={120} onChange={handleFocusMinChange} />
                   <Stepper label={t("session.pomodoroShortBreak")} value={shortMin} unit={min} step={1} min={1} max={30} onChange={handleShortMinChange} />
                   <Stepper label={t("session.pomodoroLongBreak")} value={longMin} unit={min} step={5} min={shortMin + 1} max={60} onChange={setLongMin} />

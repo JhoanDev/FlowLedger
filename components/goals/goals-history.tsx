@@ -31,10 +31,10 @@ function SummaryStats({ summary }: { summary: WeeklyGoalSummary }) {
     { label: t("goals.avgHours"), value: `${fmt.hours(summary.avgHoursPerWeek)}`, suffix: t("goals.perWeekSuffix") },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+    <dl className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border @[22rem]:grid-cols-4">
       {stats.map((s) => (
-        <div key={s.label} className="bg-card px-3 py-2.5">
-          <dt className="truncate text-[11px] text-muted-foreground">{s.label}</dt>
+        <div key={s.label} className="bg-card px-2.5 py-2 @[22rem]:px-3">
+          <dt className="truncate text-[11px] text-muted-foreground" title={s.label}>{s.label}</dt>
           <dd className={cn("mt-0.5 text-base font-semibold tabular-nums", s.className)}>
             {s.value}
             {s.suffix && <span className="text-xs font-normal text-muted-foreground">{s.suffix}</span>}
@@ -109,7 +109,7 @@ export function GoalsHistory({ history, summary, isLoading, error, onRetry }: Go
   const pastWeeks = history?.slice(1) ?? [];
 
   return (
-    <Card className="flex h-auto flex-col lg:h-full">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader>
         <CardTitle>
           <History className="text-muted-foreground" />
@@ -122,10 +122,11 @@ export function GoalsHistory({ history, summary, isLoading, error, onRetry }: Go
           <ErrorState message={error} onRetry={onRetry} />
         </CardContent>
       ) : (
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-5">
-        {isLoading || !summary ? <div className="shimmer h-[58px] w-full rounded-lg" /> : <SummaryStats summary={summary} />}
+      <CardContent className="@container flex min-h-0 flex-1 flex-col gap-3 xl:gap-4">
+        {isLoading || !summary ? <div className="shimmer h-[58px] w-full shrink-0 rounded-lg" /> : <SummaryStats summary={summary} />}
 
-        <div className="min-h-0 flex-1 space-y-6 md:overflow-y-auto">
+        {/* Only the week list scrolls; the summary above stays put. */}
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto">
           {isLoading || !history ? (
             Array.from({ length: 2 }).map((_, i) => (
               <div key={i} className="space-y-2.5">

@@ -38,8 +38,8 @@ export function TopRatedRanking({ workItems, studyItems, isLoading, error, onRet
   );
 
   return (
-    <Card className="flex min-h-[260px] flex-col md:h-full md:min-h-0">
-      <CardHeader className="flex-row items-center justify-between gap-2">
+    <Card className="flex h-full min-h-0 flex-col">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-2">
         <CardTitle className="min-w-0">
           <Trophy className="text-warning" />
           <span className="truncate">{t("dashboard.topRated")}</span>
@@ -59,7 +59,7 @@ export function TopRatedRanking({ workItems, studyItems, isLoading, error, onRet
         </div>
       </CardHeader>
 
-      <CardContent className="min-h-0 flex-1 px-2 pt-2 xl:px-3 xl:pt-2 md:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 xl:px-3 xl:pt-2">
         {error ? (
           <ErrorState message={error} onRetry={onRetry} className="h-full" />
         ) : isLoading ? (

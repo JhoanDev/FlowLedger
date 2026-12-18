@@ -1,10 +1,20 @@
 use serde::Serialize;
 
+/// Size of one point of the evolution charts. Shorter periods get finer buckets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Granularity {
+    Day,
+    Week,
+    Month,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct WeekPoint {
-    /// Monday of the week (YYYY-MM-DD, local time).
-    pub week_start: String,
+pub struct TimePoint {
+    /// First day of the bucket (YYYY-MM-DD, local time): the day itself, the
+    /// Monday of the week or the 1st of the month.
+    pub start: String,
     pub work_seconds: i64,
     pub study_seconds: i64,
     pub session_count: i64,
@@ -47,7 +57,10 @@ pub struct PeriodStats {
     pub study_seconds: i64,
     pub avg_duration_seconds: i64,
     pub avg_rating: Option<f64>,
-    pub weekly: Vec<WeekPoint>,
+    /// Bucket size of `series` (see `Granularity`).
+    pub granularity: Granularity,
+    /// One point per bucket, including empty ones, up to the current bucket.
+    pub series: Vec<TimePoint>,
     pub hourly: Vec<HourCell>,
     pub duration_buckets: Vec<DurationBucket>,
     pub work_by_project: Vec<RankedItem>,

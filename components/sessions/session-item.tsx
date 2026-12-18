@@ -169,63 +169,67 @@ function useLabels(activity: ActivityEntry) {
   return { typeLabel, primary, chips };
 }
 
-function RepeatButton({ onClick, className }: { onClick: () => void; className?: string }) {
-  const { t } = useTranslation();
+function RowAction({
+  icon: Icon,
+  label,
+  onClick,
+  destructive = false,
+}: {
+  icon: React.ElementType;
+  label: string;
+  onClick: () => void;
+  destructive?: boolean;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={t("session.repeat")}
-      title={t("session.repeat")}
+      aria-label={label}
+      title={label}
       className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground",
-        "opacity-0 transition-[opacity,background-color,color] duration-150 group-hover:opacity-100 focus-visible:opacity-100",
-        "hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-[calc(var(--radius)-2px)] text-muted-foreground",
+        "transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        destructive
+          ? "hover:bg-destructive-muted hover:text-destructive-muted-foreground"
+          : "hover:bg-accent hover:text-foreground"
       )}
     >
-      <Repeat className="h-3.5 w-3.5" />
+      <Icon className="h-3.5 w-3.5" />
     </button>
   );
 }
 
-function EditButton({ onClick, className }: { onClick: () => void; className?: string }) {
+/**
+ * Row actions. With a pointer they float over the row on hover/focus, so they
+ * never take space from the title; without hover (touch) they sit inline and
+ * stay visible. The caller positions it (absolute top/right, or in flow).
+ */
+function SessionActions({
+  onEdit,
+  onRepeat,
+  onDelete,
+  className,
+}: {
+  onEdit?: () => void;
+  onRepeat: () => void;
+  onDelete?: () => void;
+  className?: string;
+}) {
   const { t } = useTranslation();
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={t("session.editSession")}
-      title={t("session.editSession")}
+    <div
       className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground",
-        "opacity-0 transition-[opacity,background-color,color] duration-150 group-hover:opacity-100 focus-visible:opacity-100",
-        "hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "pointer-events-none flex items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 opacity-0 shadow-soft",
+        "transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100",
+        "group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+        "no-hover:pointer-events-auto no-hover:border-transparent no-hover:bg-transparent no-hover:p-0 no-hover:opacity-100 no-hover:shadow-none",
         className
       )}
     >
-      <Pencil className="h-3.5 w-3.5" />
-    </button>
-  );
-}
-
-function DeleteButton({ onClick, className }: { onClick: () => void; className?: string }) {
-  const { t } = useTranslation();
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={t("session.deleteSession")}
-      title={t("session.deleteSession")}
-      className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground",
-        "opacity-0 transition-[opacity,background-color,color] duration-150 group-hover:opacity-100 focus-visible:opacity-100",
-        "hover:bg-destructive-muted hover:text-destructive-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className
-      )}
-    >
-      <Trash2 className="h-3.5 w-3.5" />
-    </button>
+      {onEdit && <RowAction icon={Pencil} label={t("session.editSession")} onClick={onEdit} />}
+      <RowAction icon={Repeat} label={t("session.repeat")} onClick={onRepeat} />
+      {onDelete && <RowAction icon={Trash2} label={t("session.deleteSession")} onClick={onDelete} destructive />}
+    </div>
   );
 }
 
@@ -267,7 +271,7 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
     return (
       <>
         <div className="@container">
-        <div className="group relative flex items-center gap-3 rounded-md px-2 py-2 transition-colors duration-150 hover:bg-accent/50">
+        <div className="group relative flex items-center gap-3 rounded-md px-2 py-2 transition-colors duration-150 hover:bg-accent/50 focus-within:bg-accent/50">
           <TypeIcon type={activity.type} />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -297,13 +301,16 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{activity.notes}</p>
             )}
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+          <div className="flex shrink-0 flex-col items-end gap-0.5 text-right transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0 no-hover:opacity-100">
             <span className="text-sm font-medium tabular-nums text-foreground">{fmt.duration(activity.durationSeconds)}</span>
             <span className="text-[11px] text-muted-foreground">{now ? fmt.relativeDate(activity.startedAt, now) : ""}</span>
           </div>
-          {onDeleted && <EditButton onClick={() => setEditOpen(true)} />}
-          <RepeatButton onClick={repeat} />
-          {onDeleted && <DeleteButton onClick={() => setConfirmOpen(true)} />}
+          <SessionActions
+            onEdit={onDeleted && (() => setEditOpen(true))}
+            onRepeat={repeat}
+            onDelete={onDeleted && (() => setConfirmOpen(true))}
+            className="absolute right-2 top-1/2 -translate-y-1/2 no-hover:static no-hover:translate-y-0"
+          />
         </div>
         </div>
         {onDeleted && dialog}
@@ -314,7 +321,7 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
 
   return (
     <>
-      <article className="group rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-muted-foreground/25">
+      <article className="group relative rounded-lg border border-border bg-card p-4 transition-colors duration-150 hover:border-muted-foreground/25">
         <header className="flex items-start gap-3">
           <TypeIcon type={activity.type} />
           <div className="min-w-0 flex-1">
@@ -345,9 +352,12 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
               <RatingStars rating={activity.rating} />
             </div>
           </div>
-          {onDeleted && <EditButton onClick={() => setEditOpen(true)} className="-mt-1" />}
-          <RepeatButton onClick={repeat} className="-mt-1" />
-          {onDeleted && <DeleteButton onClick={() => setConfirmOpen(true)} className="-mr-1 -mt-1" />}
+          <SessionActions
+            onEdit={onDeleted && (() => setEditOpen(true))}
+            onRepeat={repeat}
+            onDelete={onDeleted && (() => setConfirmOpen(true))}
+            className="absolute right-3 top-3 no-hover:static no-hover:-mr-1 no-hover:-mt-1"
+          />
         </header>
         <div className="mt-3 border-l-2 border-border pl-3">
           {activity.notes ? (

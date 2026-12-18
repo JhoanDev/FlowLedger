@@ -9,6 +9,7 @@ import type {
 import { mockSessions, mockSessionTags } from "./sessions";
 import { mockProjects } from "./projects";
 import { mockTags } from "./tags";
+import { toLocalISODate } from "@/lib/format";
 
 // ─── Helpers ────────────────────────────────────────────────────
 
@@ -40,13 +41,26 @@ function getProjectColor(projectId: number | null): string {
 export function getMockStats(): DashboardStats {
   const completedSessions = mockSessions.filter((s) => s.status === "COMPLETED");
 
-  const totalWorkSeconds = completedSessions
-    .filter((s) => s.type === "WORK")
-    .reduce((sum, s) => sum + s.durationSeconds, 0);
+  // Same windows as the Rust command: the last 30 days, and the 30 before them for the trend.
+  const dayOffset = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return toLocalISODate(d);
+  };
+  const from30 = dayOffset(30);
+  const from60 = dayOffset(60);
+  const secondsOf = (type: "WORK" | "STUDY", from: string, before?: string) =>
+    completedSessions
+      .filter((s) => {
+        const day = toLocalISODate(new Date(s.startedAt));
+        return s.type === type && day >= from && (before === undefined || day < before);
+      })
+      .reduce((sum, s) => sum + s.durationSeconds, 0);
+  const trend = (current: number, previous: number) =>
+    previous > 0 ? Math.round(((current - previous) / previous) * 100) : current > 0 ? 100 : 0;
 
-  const totalStudySeconds = completedSessions
-    .filter((s) => s.type === "STUDY")
-    .reduce((sum, s) => sum + s.durationSeconds, 0);
+  const totalWorkSeconds = secondsOf("WORK", from30);
+  const totalStudySeconds = secondsOf("STUDY", from30);
 
   // Streak computed from real sessions
   const dates = new Set<string>();
@@ -75,9 +89,9 @@ export function getMockStats(): DashboardStats {
 
   return {
     workHours: secondsToHours(totalWorkSeconds),
-    workTrend: 5,
+    workTrend: trend(totalWorkSeconds, secondsOf("WORK", from60, from30)),
     studyHours: secondsToHours(totalStudySeconds),
-    studyTrend: 12,
+    studyTrend: trend(totalStudySeconds, secondsOf("STUDY", from60, from30)),
     currentStreak,
     bestStreak: currentStreak, // simplified for mock
     goalsMet: 3,

@@ -91,7 +91,51 @@ nova em `globals.css` (temas `.dark` e `.light`), nunca valor solto.
 - **i18n:** Zero strings hardcoded. Use `t('chave')`. Plurais com os sufixos
   `_one`/`_other` do i18next + `count` (nunca ternários manuais).
 
-## 5. Motion, Microinterações & Acessibilidade
+## 5. Layout de Tela & Rolagem (desktop)
+
+**Regra:** em desktop, **nenhuma aba/página rola**. O conteúdo ocupa toda a
+área disponível (janela menos titlebar, sidebar e header da página), sem sobra
+vazia e sem barra de rolagem na página. Se uma região tem mais conteúdo do que
+cabe, **só ela rola por dentro** (lista, tabela, feed, painel), nunca a página.
+
+- **Aproveite todo o espaço:** a página nunca termina antes da base da janela.
+  Reparta a altura com `flex-1`/`fr` entre os blocos (gráficos, heatmap,
+  listas e calendário crescem até preencher), em vez de altura fixa que deixa
+  vão embaixo. Gráficos SVG medem o próprio container com
+  `hooks/use-element-size.ts` e desenham em 1:1.
+- **Root da página preenche o `AppLayout`:** use `h-full` no root a partir do
+  container variant em que o layout vira multi-coluna (ex.: `@4xl:h-full`;
+  veja `app/logbook/page.tsx`). Container variants, não `md:`/`lg:`, porque
+  medem a largura realmente disponível (janela menos sidebar).
+- **A cadeia de altura não pode quebrar:** todo ancestral flex/grid entre o
+  root e a região rolável leva `min-h-0` (e `min-w-0` na horizontal). Sem
+  isso o filho cresce além da tela e a página rola.
+- **Padrão da região rolável:** o card é `flex flex-col min-h-0`; cabeçalho e
+  rodapé do card `shrink-0`; a lista é `min-h-0 flex-1 overflow-y-auto`.
+  Nunca `overflow-y-auto` no root da página nem em wrappers de layout.
+- **Sem alturas rígidas:** não use `h-[NNNpx]` nem `min-h-[NNrem]` grande para
+  "encher" a tela. Um piso (`min-h-*`) só é aceitável se couber na janela
+  mínima (960×600) com titlebar e header já descontados.
+- **Exceção — janela estreita:** abaixo do container variant de desktop (preview
+  web, janela muito estreita) o layout empilha e a rolagem do `AppLayout`
+  vira rede de segurança. Não projete nenhuma tela dependendo dela em desktop.
+
+```tsx
+// ✅ página que enche a tela; só a lista rola
+<AppLayout title={t("x.title")}>
+  <div className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:grid-cols-2">
+    <Card className="flex min-h-0 flex-col">
+      <header className="shrink-0">...</header>
+      <ul className="min-h-0 flex-1 overflow-y-auto">...</ul>
+    </Card>
+  </div>
+</AppLayout>
+
+// ❌ a página inteira rola / sobra vão no fim
+<div className="h-[640px] overflow-y-auto">...</div>
+```
+
+## 6. Motion, Microinterações & Acessibilidade
 
 - **Presets (`lib/motion.ts`):** use `spring.snappy`/`spring.gentle`,
   `duration.fast|base|slow` (150–250ms), `ease`, `fadeIn`, `fadeUp`,
@@ -122,7 +166,7 @@ nova em `globals.css` (temas `.dark` e `.light`), nunca valor solto.
   - Status via cor + ícone + texto (nunca apenas cor).
   - Keyboard: `Tab` em ordem visual; `Esc` fecha modais/palette.
 
-## 6. Estrutura de Pastas
+## 7. Estrutura de Pastas
 
 ```text
 app/            # uma pasta por rota (page.tsx), layout.tsx, globals.css
@@ -138,7 +182,7 @@ locales/        # en.ts, pt-BR.ts
 types/          # index.ts (espelha as structs Rust)
 ```
 
-## 7. Checklist de PR
+## 8. Checklist de PR
 
 - [ ] Zero cor hardcoded.
 - [ ] Zero string hardcoded em UI (traduzidas via `t()`).
@@ -149,5 +193,7 @@ types/          # index.ts (espelha as structs Rust)
       `new Date("YYYY-MM-DD")` nem `toISOString()` para o dia local).
 - [ ] Sem `Date.now()` no render: use `useNow()`.
 - [ ] Testado na janela mínima do app (960×600) e em tela larga.
+- [ ] Desktop sem rolagem na página: a tela enche a janela e só regiões
+      internas (listas, painéis) rolam (seção 5).
 - [ ] Versão sincronizada nos 3 arquivos (`package.json`, Cargo, tauri.conf)
       se for release.

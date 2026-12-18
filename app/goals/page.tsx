@@ -101,25 +101,26 @@ export default function GoalsPage() {
   };
 
   return (
-    <AppLayout title={t("goals.title")}>
+    <AppLayout title={t("goals.title")} fit>
+      {/* Desktop: no page scroll. The summary row keeps its height; the goals/history row takes the rest and its lists scroll inside their card. */}
       <motion.div
         variants={stagger(0.05)}
         initial="hidden"
         animate="show"
-        className="flex h-auto w-full flex-col gap-4 lg:h-full lg:min-h-0 xl:gap-6"
+        className="grid grid-cols-[minmax(0,1fr)] gap-4 desktop:min-h-0 desktop:grid-rows-[auto_minmax(0,1fr)] xl:gap-6"
       >
         {/* Row 1 — Streak + Consistency */}
-        <div className="grid shrink-0 grid-cols-1 gap-4 md:grid-cols-[2fr_3fr] xl:gap-6">
-          <motion.div variants={fadeUp} className="flex min-w-0 flex-col">
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-[2fr_3fr] xl:gap-6">
+          <motion.div variants={fadeUp} className="min-w-0">
             <StreakCard data={streakInfo} isLoading={isLoadingStats} error={statsError} onRetry={refreshStats} />
           </motion.div>
-          <motion.div variants={fadeUp} className="flex min-w-0 flex-col">
+          <motion.div variants={fadeUp} className="min-w-0">
             <ConsistencyGrid data={consistencyDays} isLoading={isLoadingStats} error={statsError} onRetry={refreshStats} />
           </motion.div>
         </div>
 
         {/* Row 2 — This week + History */}
-        <div className="grid min-h-0 grid-cols-1 gap-4 lg:flex-1 lg:grid-cols-2 xl:gap-6">
+        <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2 desktop:min-h-0 desktop:grid-cols-2 desktop:grid-rows-[minmax(0,1fr)] xl:gap-6">
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">
             <CurrentWeekGoals
               goals={goals}

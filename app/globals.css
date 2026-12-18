@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+/* Pointer without hover (touch): hover-revealed controls must stay visible. */
+@custom-variant no-hover (@media (hover: none));
+/* Desktop window (the app's minimum is 960×600; a little slack for scrollbars/DPI).
+   Pages that opt into `fit` stop scrolling as a whole here and scroll their own
+   panels instead. Below it (narrow/short web preview) pages flow and scroll normally. */
+@custom-variant desktop (@media (min-width: 58rem) and (min-height: 32rem));
 
 /* ─── Tailwind Theme Bridge ──────────────────────────────────────
    Maps CSS vars → Tailwind classes: bg-background, text-foreground,
@@ -56,6 +62,8 @@
   --shadow-overlay: var(--shadow-overlay);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  /* Max width of the page column (AppLayout): keeps ultrawide screens balanced. */
+  --container-page: 110rem;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --radius-sm: calc(var(--radius) * 0.5);
@@ -293,27 +301,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* ─── Horizontal Carousel (mobile list pattern) ───────────────── */
-.carousel-x {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  gap: 0.75rem;
-  padding-bottom: 0.5rem;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  /* Firefox */
-}
-
-.carousel-x::-webkit-scrollbar {
-  display: none;
-}
-
-.carousel-x>* {
-  scroll-snap-align: start;
-  flex-shrink: 0;
 }
 
 /* ─── Base Styles ────────────────────────────────────────────── */

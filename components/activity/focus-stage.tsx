@@ -59,7 +59,7 @@ const RING_R = (RING - RING_STROKE * 2) / 2;
 
 export function TimerRing({ progress, cycleKey, tone = "primary", children }: TimerRingProps) {
   return (
-    <div className="relative grid aspect-square w-[min(340px,70vw,52vh)] place-items-center">
+    <div className="@container relative grid aspect-square w-[min(clamp(340px,42vh,520px),70vw,52vh)] place-items-center">
       <svg viewBox={`0 0 ${RING} ${RING}`} className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
         <circle cx={RING / 2} cy={RING / 2} r={RING_R} fill="none" strokeWidth={RING_STROKE} className="stroke-border/60" />
         <motion.circle
@@ -111,7 +111,7 @@ export function TimerDigits({ value, dimmed }: { value: string; dimmed: boolean 
       aria-label={value}
       className={cn(
         "flex items-center font-semibold leading-none tracking-tight tabular-nums transition-opacity duration-300",
-        long ? "text-[clamp(2.25rem,6.5vw,4rem)]" : "text-[clamp(3rem,9vw,5.5rem)]",
+        long ? "text-[19cqw]" : "text-[26cqw]",
         dimmed ? "opacity-45" : "opacity-100"
       )}
     >

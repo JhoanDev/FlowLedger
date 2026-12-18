@@ -26,7 +26,7 @@ export function StudyTagRanking({ data, isLoading, error, onRetry }: StudyTagRan
   const navigate = useAppNavigate();
 
   return (
-    <Card className="flex min-h-[260px] flex-col md:h-full md:min-h-0">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader>
         <CardTitle>
           <BookOpen className="text-study" />
@@ -34,7 +34,7 @@ export function StudyTagRanking({ data, isLoading, error, onRetry }: StudyTagRan
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="min-h-0 flex-1 md:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 overflow-y-auto">
         {error ? (
           <ErrorState message={error} onRetry={onRetry} className="h-full" />
         ) : isLoading || !data ? (

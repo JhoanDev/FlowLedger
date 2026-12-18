@@ -120,7 +120,7 @@ export function StatTiles({ stats, isLoading, error, onRetry }: StatTilesProps) 
   }
 
   return (
-    <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 xl:gap-4">
+    <div className="grid shrink-0 grid-cols-2 gap-3 @3xl:grid-cols-4 xl:gap-4">
       <Tile
         label={`${t("dashboard.workHours")} · ${t("dashboard.last30Days")}`}
         icon={Briefcase}

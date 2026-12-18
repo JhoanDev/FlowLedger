@@ -2,14 +2,13 @@ import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react
 import { getCalendarDays, type CalendarDay } from "@/services/logbookService";
 import { getActivitiesByDate } from "@/services/dashboard"; // Reuse detailed sessions fetcher
 import type { ActivityEntry } from "@/types";
-import { isTauri } from "@/services/tauri";
 import { parseLocalDate, toLocalISODate } from "@/lib/format";
 import { consumeIntent, subscribeIntent } from "@/lib/navigation-intent";
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** The browser preview's mock data lives in March 2026; the desktop uses the real date. */
-const referenceNow = () => (isTauri() ? new Date() : new Date("2026-03-18T00:00:00Z"));
+/** The browser preview's mock data now runs up to today, so it uses the real date like the desktop. */
+const referenceNow = () => new Date();
 const monthOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 /** Month of a local calendar day ("YYYY-MM-DD"), in the same UTC-midnight form. */
 const monthOfDay = (isoDate: string) => {
@@ -125,7 +124,7 @@ export function useLogbook() {
     const now = referenceNow();
     setCurrentMonth(monthOf(now));
     // Local calendar date (toISOString() is UTC and can be off by one near midnight).
-    setSelectedDate(isTauri() ? toLocalISODate(now) : now.toISOString().split("T")[0]);
+    setSelectedDate(toLocalISODate(now));
   }, []);
 
   /** After a deletion: refresh the day list and the month totals. */

@@ -7,9 +7,12 @@ import { Sidebar } from "@/components/sidebar";
 import { TopNav } from "@/components/top-nav";
 import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
 import { Titlebar } from "@/components/layout/titlebar";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { duration, ease, pageTransition } from "@/lib/motion";
 
 const COLLAPSE_KEY = "flowledger:sidebar-collapsed";
+/** Below this width the sidebar defaults to the icon rail (tablets, compact laptops). */
+const COMPACT_VIEWPORT = "(max-width: 1279.98px)";
 
 /**
  * Persistent application chrome, mounted once in the root layout:
@@ -18,29 +21,30 @@ const COLLAPSE_KEY = "flowledger:sidebar-collapsed";
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = React.useState(false);
+  // `null` = no explicit choice yet: follow the viewport (rail when compact).
+  const [preference, setPreference] = React.useState<boolean | null>(null);
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const isCompact = useMediaQuery(COMPACT_VIEWPORT);
+  const collapsed = preference ?? isCompact;
 
-  // Restore the collapsed preference after mount (avoids hydration mismatch).
+  // Restore the saved preference after mount (avoids hydration mismatch).
   React.useEffect(() => {
     try {
-      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
+      const saved = window.localStorage.getItem(COLLAPSE_KEY);
+      if (saved !== null) setPreference(saved === "1");
     } catch {
-      /* storage unavailable — keep default */
+      /* storage unavailable — keep following the viewport */
     }
   }, []);
 
   const toggleCollapsed = React.useCallback(() => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, []);
+    setPreference(!collapsed);
+    try {
+      window.localStorage.setItem(COLLAPSE_KEY, collapsed ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+  }, [collapsed]);
 
   // Ctrl/Cmd + B toggles the sidebar; Esc closes the mobile drawer.
   React.useEffect(() => {

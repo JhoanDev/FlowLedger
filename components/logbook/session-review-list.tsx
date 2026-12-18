@@ -27,7 +27,7 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
 
   if (!date) {
     return (
-      <Card className="flex h-auto min-h-[260px] items-center justify-center border-dashed bg-transparent lg:h-full lg:min-h-0">
+      <Card className="flex h-full min-h-[16rem] items-center justify-center border-dashed bg-transparent @4xl:min-h-0">
         <EmptyState icon={CalendarSearch} title={t("logbook.selectDayTitle")} description={t("logbook.selectDay")} />
       </Card>
     );
@@ -36,7 +36,7 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
   const totalSeconds = activities.reduce((sum, a) => sum + a.durationSeconds, 0);
 
   return (
-    <Card className="flex h-auto min-h-0 flex-col lg:h-full">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader className="border-b border-border pb-4 xl:pb-4">
         <CardTitle>
           <BookOpen className="text-primary" />
@@ -47,7 +47,7 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
         </p>
       </CardHeader>
 
-      <CardContent className="min-h-0 flex-1 md:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 @4xl:overflow-y-auto">
         <AnimatePresence mode="wait" initial={false}>
           {error ? (
             <motion.div key={`error-${date}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease: ease.out }}>

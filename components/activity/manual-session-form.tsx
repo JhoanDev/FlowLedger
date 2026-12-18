@@ -160,7 +160,7 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
     "flex h-full w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-150 hover:text-foreground";
 
   return (
-    <Card className={cn("flex h-auto flex-col transition-colors duration-500 lg:h-full", sessionType === "STUDY" ? "theme-study" : "theme-work")}>
+    <Card className={cn("flex h-full flex-col transition-colors duration-500", sessionType === "STUDY" ? "theme-study" : "theme-work")}>
       <CardHeader>
         <CardTitle>
           <ClipboardList className="text-primary" />
@@ -169,7 +169,7 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
         <CardDescription>{t("session.recordPast")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 md:overflow-y-auto">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 @4xl:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={(v) => { setSessionType(v); setValidationError(null); }} />
 
         <div className="space-y-3">

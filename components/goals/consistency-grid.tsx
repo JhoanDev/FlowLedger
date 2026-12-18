@@ -13,6 +13,9 @@ import { useNow } from "@/hooks/use-now";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
 import type { ConsistencyDay } from "@/types";
 
+/** Short windows (≤ 736px high, e.g. the app's 960×600 minimum): thinner cells, so the page still fits without scrolling. */
+const CELL_COMPACT = "[@media(max-height:46rem)]:h-8";
+
 interface ConsistencyGridProps {
   data: ConsistencyDay[] | null;
   isLoading: boolean;
@@ -48,7 +51,7 @@ export function ConsistencyGrid({ data, isLoading, error, onRetry }: Consistency
         ) : isLoading || !data ? (
           <div className="grid grid-cols-10 gap-1.5">
             {Array.from({ length: 30 }).map((_, i) => (
-              <div key={i} className="shimmer h-10 rounded-md" />
+              <div key={i} className={cn("shimmer h-10 rounded-md", CELL_COMPACT)} />
             ))}
           </div>
         ) : (
@@ -68,6 +71,7 @@ export function ConsistencyGrid({ data, isLoading, error, onRetry }: Consistency
                       aria-label={`${description} · ${t("dashboard.openInLogbook")}`}
                       className={cn(
                         "flex h-10 w-full flex-col items-center justify-center rounded-md text-center outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+                        CELL_COMPACT,
                         day.hasActivity
                           ? "bg-success-muted text-success-muted-foreground hover:bg-success-muted/80"
                           : "bg-muted/60 text-muted-foreground hover:bg-muted",

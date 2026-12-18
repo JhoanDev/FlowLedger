@@ -1,12 +1,15 @@
 import type { Session, SessionTag } from "@/types";
+import { generateRecentSessions } from "./generated-sessions";
 
-// ─── Sessions (~6 weeks of realistic data) ─────────────────────
+// ─── Sessions: hand-written seed (2026-02-10 → 2026-03-18) ─────
 // Mirrors the sessions table in SQLite exactly.
 // All historical sessions are COMPLETED or CANCELLED.
 // projectId references mockProjects, tagIds via session_tags.
 // STUDY sessions always have projectId: null.
+// From the day after the seed until today, `generated-sessions.ts` fills in
+// the rest (see the exports at the bottom of this file).
 
-export const mockSessions: Session[] = [
+const seedSessions: Session[] = [
   // ══════════════════════════════════════════════════════════════
   // Week 6 — current week (2026-03-16 Mon → 2026-03-22 Sun)
   // ══════════════════════════════════════════════════════════════
@@ -1003,7 +1006,7 @@ export const mockSessions: Session[] = [
 // WORK sessions get technology tags used in the project.
 // STUDY sessions get subject/topic tags.
 
-export const mockSessionTags: SessionTag[] = [
+const seedSessionTags: SessionTag[] = [
   // Session 1: FlowLedger App → React, Next.js
   { sessionId: 1, tagId: 1 },
   { sessionId: 1, tagId: 3 },
@@ -1153,3 +1156,15 @@ export const mockSessionTags: SessionTag[] = [
   // Session 60: Study → Go
   { sessionId: 60, tagId: 4 },
 ];
+
+// ─── Seed + generated (what the services read and mutate) ───────
+
+const seedEnd = new Date(Math.max(...seedSessions.map((s) => new Date(s.startedAt).getTime())));
+const generated = generateRecentSessions({
+  seedEndsOn: new Date(seedEnd.getFullYear(), seedEnd.getMonth(), seedEnd.getDate()),
+  firstId: Math.max(...seedSessions.map((s) => s.id)) + 1,
+  now: new Date(),
+});
+
+export const mockSessions: Session[] = [...generated.sessions, ...seedSessions];
+export const mockSessionTags: SessionTag[] = [...seedSessionTags, ...generated.tags];

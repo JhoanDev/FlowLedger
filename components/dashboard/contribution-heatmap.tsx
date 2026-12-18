@@ -127,7 +127,7 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
   const hideTip = React.useCallback(() => setHover(null), []);
 
   return (
-    <Card className="flex flex-col md:h-full md:min-h-0">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader className="flex-row items-center justify-between gap-3">
         <CardTitle>
           <Activity className="text-primary" />
@@ -221,7 +221,8 @@ const HeatmapGrid = React.memo(function HeatmapGrid({
 }: HeatmapGridProps) {
   return (
     <div
-      className="grid gap-[3px]"
+      // Stacked: square cells. Desktop: cells share the card height; max-w/max-h keep them near 28px.
+      className="mx-auto grid w-full max-w-[52rem] gap-[3px] desktop:my-auto desktop:h-full desktop:max-h-60 desktop:min-h-0 desktop:grid-rows-[auto_repeat(7,minmax(0,1fr))]"
       style={{ gridTemplateColumns: `auto repeat(${WEEKS}, minmax(0, 1fr))` }}
       onMouseLeave={onHideTip}
     >
@@ -252,7 +253,7 @@ const HeatmapGrid = React.memo(function HeatmapGrid({
             const selected = cell.date === selectedDate;
             const text = labels.get(cell.date) ?? "";
             const base = cn(
-              "aspect-square w-full rounded-[3px] transition-[box-shadow,transform] duration-150",
+              "aspect-square w-full rounded-[3px] transition-[box-shadow,transform] duration-150 desktop:aspect-auto desktop:h-full",
               intensityClasses[level],
               cell.isToday && !selected && "ring-1 ring-foreground/40 ring-offset-1 ring-offset-card",
               selected && "ring-2 ring-primary ring-offset-1 ring-offset-card"

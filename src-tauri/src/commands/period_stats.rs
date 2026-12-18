@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Months, NaiveDate};
 use rusqlite::Connection;
 use tauri::State;
 
 use crate::database::DbPool;
-use crate::models::{DurationBucket, HourCell, PeriodStats, RankedItem, WeekPoint};
+use crate::models::{DurationBucket, Granularity, HourCell, PeriodStats, RankedItem, TimePoint};
 
 /// Sessions of the period: COMPLETED and, when `?1` (days) is set, started in
 /// the last `?1` days (local time, today included).
@@ -34,65 +34,112 @@ fn ranked(conn: &Connection, sql: &str, days: Option<i64>) -> Result<Vec<RankedI
     Ok(items)
 }
 
-/// One point per week, including weeks without sessions (so charts keep an even step).
-fn weekly(conn: &Connection, days: Option<i64>) -> Result<Vec<WeekPoint>, String> {
+/// Bucket size for a span of days: up to a month by day, up to a quarter by
+/// week, beyond that by month.
+fn granularity_for(span_days: i64) -> Granularity {
+    match span_days {
+        n if n <= 31 => Granularity::Day,
+        n if n <= 120 => Granularity::Week,
+        _ => Granularity::Month,
+    }
+}
+
+/// First day of the bucket that contains `date`.
+fn bucket_start(date: NaiveDate, granularity: Granularity) -> NaiveDate {
+    match granularity {
+        Granularity::Day => date,
+        Granularity::Week => date - chrono::Duration::days(date.weekday().num_days_from_monday() as i64),
+        Granularity::Month => date.with_day(1).unwrap_or(date),
+    }
+}
+
+fn next_bucket(date: NaiveDate, granularity: Granularity) -> NaiveDate {
+    match granularity {
+        Granularity::Day => date + chrono::Duration::days(1),
+        Granularity::Week => date + chrono::Duration::days(7),
+        // Dates are always the 1st here, so adding a month cannot overflow in practice.
+        Granularity::Month => date.checked_add_months(Months::new(1)).unwrap_or(date + chrono::Duration::days(31)),
+    }
+}
+
+/// Evolution series for the period, bucketed by `granularity`, including
+/// buckets without sessions (so charts keep an even step). For all time the
+/// granularity follows the span of the history, so a short history is not
+/// squeezed into a single month.
+fn evolution(conn: &Connection, days: Option<i64>) -> Result<(Granularity, Vec<TimePoint>), String> {
+    let today = chrono::Local::now().date_naive();
+
+    let first_session: Option<NaiveDate> = match days {
+        Some(_) => None,
+        None => {
+            let sql = format!("SELECT MIN(DATE(s.started_at, 'localtime')) FROM sessions s WHERE {}", IN_PERIOD);
+            let first: Option<String> = q(conn.query_row(&sql, rusqlite::params![days], |row| row.get(0)))?;
+            first.and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok())
+        }
+    };
+    let span_days = match (days, first_session) {
+        (Some(n), _) => n,
+        (None, Some(first)) => (today - first).num_days() + 1,
+        (None, None) => 1,
+    };
+    let granularity = granularity_for(span_days);
+
+    // Fixed expressions (no user input): the day, its Monday or the 1st of its month.
+    let bucket_sql = match granularity {
+        Granularity::Day => "DATE(s.started_at, 'localtime')",
+        Granularity::Week => "DATE(s.started_at, 'localtime', 'weekday 0', '-6 days')",
+        Granularity::Month => "DATE(s.started_at, 'localtime', 'start of month')",
+    };
     let sql = format!(
-        "SELECT DATE(s.started_at, 'localtime', 'weekday 0', '-6 days') AS week,
+        "SELECT {} AS bucket,
                 COALESCE(SUM(CASE WHEN s.type = 'WORK' THEN s.duration_seconds END), 0),
                 COALESCE(SUM(CASE WHEN s.type = 'STUDY' THEN s.duration_seconds END), 0),
                 COUNT(*),
                 AVG(s.rating)
          FROM sessions s
          WHERE {}
-         GROUP BY week
-         ORDER BY week",
-        IN_PERIOD
+         GROUP BY bucket
+         ORDER BY bucket",
+        bucket_sql, IN_PERIOD
     );
     let mut stmt = q(conn.prepare(&sql))?;
     let rows = q(stmt.query_map(rusqlite::params![days], |row| {
-        Ok(WeekPoint {
-            week_start: row.get(0)?,
+        Ok(TimePoint {
+            start: row.get(0)?,
             work_seconds: row.get(1)?,
             study_seconds: row.get(2)?,
             session_count: row.get(3)?,
             avg_rating: row.get(4)?,
         })
     }))?;
-    let mut by_week: BTreeMap<String, WeekPoint> = BTreeMap::new();
+    let mut by_bucket: BTreeMap<String, TimePoint> = BTreeMap::new();
     for row in rows {
         let point = q(row)?;
-        by_week.insert(point.week_start.clone(), point);
+        by_bucket.insert(point.start.clone(), point);
     }
 
-    // Weeks run from the first with data (or the period start) to the current one.
-    let today = chrono::Local::now().date_naive();
-    let this_monday = today - chrono::Duration::days(today.weekday().num_days_from_monday() as i64);
-    let first = match days {
-        Some(n) => {
-            let start = today - chrono::Duration::days(n - 1);
-            start - chrono::Duration::days(start.weekday().num_days_from_monday() as i64)
-        }
-        None => by_week
-            .keys()
-            .next()
-            .and_then(|k| NaiveDate::parse_from_str(k, "%Y-%m-%d").ok())
-            .unwrap_or(this_monday),
+    // From the period start (or the first session, for all time) to the current bucket.
+    let first = match (days, first_session) {
+        (Some(n), _) => bucket_start(today - chrono::Duration::days(n - 1), granularity),
+        (None, Some(first)) => bucket_start(first, granularity),
+        (None, None) => bucket_start(today, granularity),
     };
+    let last = bucket_start(today, granularity);
 
     let mut points = Vec::new();
     let mut cursor = first;
-    while cursor <= this_monday {
+    while cursor <= last {
         let key = cursor.format("%Y-%m-%d").to_string();
-        points.push(by_week.remove(&key).unwrap_or(WeekPoint {
-            week_start: key,
+        points.push(by_bucket.remove(&key).unwrap_or(TimePoint {
+            start: key,
             work_seconds: 0,
             study_seconds: 0,
             session_count: 0,
             avg_rating: None,
         }));
-        cursor += chrono::Duration::days(7);
+        cursor = next_bucket(cursor, granularity);
     }
-    Ok(points)
+    Ok((granularity, points))
 }
 
 fn period_stats_inner(conn: &Connection, days: Option<i64>) -> Result<PeriodStats, String> {
@@ -187,6 +234,8 @@ fn period_stats_inner(conn: &Connection, days: Option<i64>) -> Result<PeriodStat
         days,
     )?;
 
+    let (granularity, series) = evolution(conn, days)?;
+
     Ok(PeriodStats {
         days,
         session_count,
@@ -194,7 +243,8 @@ fn period_stats_inner(conn: &Connection, days: Option<i64>) -> Result<PeriodStat
         study_seconds,
         avg_duration_seconds: avg_duration.round() as i64,
         avg_rating: avg_rating.map(|r| (r * 10.0).round() / 10.0),
-        weekly: weekly(conn, days)?,
+        granularity,
+        series,
         hourly,
         duration_buckets,
         work_by_project,
@@ -288,23 +338,93 @@ mod tests {
         );
     }
 
+    fn parse(date: &str) -> NaiveDate {
+        NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap()
+    }
+
     #[test]
-    fn tc_ps04_weekly_fills_empty_weeks_up_to_this_one() {
+    fn tc_ps04_short_periods_are_daily_and_fill_empty_days() {
         let conn = setup();
         insert(&conn, "WORK", 0, 3600, Some(5));
         insert(&conn, "STUDY", 0, 1800, Some(3));
-        let stats = period_stats_inner(&conn, Some(30)).unwrap();
 
-        assert!(stats.weekly.len() >= 5, "30 days span at least 5 calendar weeks");
-        let last = stats.weekly.last().unwrap();
+        for (days, expected) in [(7, 7), (30, 30)] {
+            let stats = period_stats_inner(&conn, Some(days)).unwrap();
+            assert_eq!(stats.granularity, Granularity::Day);
+            assert_eq!(stats.series.len(), expected, "one point per day of the period, today included");
+            // Consecutive days.
+            for pair in stats.series.windows(2) {
+                assert_eq!((parse(&pair[1].start) - parse(&pair[0].start)).num_days(), 1);
+            }
+        }
+
+        let stats = period_stats_inner(&conn, Some(7)).unwrap();
+        let today = chrono::Local::now().date_naive().format("%Y-%m-%d").to_string();
+        let last = stats.series.last().unwrap();
+        assert_eq!(last.start, today);
         assert_eq!((last.work_seconds, last.study_seconds, last.session_count), (3600, 1800, 2));
         assert_eq!(last.avg_rating, Some(4.0));
-        assert!(stats.weekly[..stats.weekly.len() - 1].iter().all(|w| w.session_count == 0));
-        // Weeks are 7 days apart.
-        let a = NaiveDate::parse_from_str(&stats.weekly[0].week_start, "%Y-%m-%d").unwrap();
-        let b = NaiveDate::parse_from_str(&stats.weekly[1].week_start, "%Y-%m-%d").unwrap();
+        assert!(stats.series[..6].iter().all(|p| p.session_count == 0));
+    }
+
+    #[test]
+    fn tc_ps04b_a_quarter_is_weekly_starting_on_monday() {
+        let conn = setup();
+        insert(&conn, "WORK", 0, 3600, Some(5));
+        insert(&conn, "WORK", 8, 1200, None);
+        let stats = period_stats_inner(&conn, Some(90)).unwrap();
+
+        assert_eq!(stats.granularity, Granularity::Week);
+        assert!(stats.series.len() >= 13, "90 days span at least 13 calendar weeks");
+        let (a, b) = (parse(&stats.series[0].start), parse(&stats.series[1].start));
         assert_eq!((b - a).num_days(), 7);
         assert_eq!(a.weekday().num_days_from_monday(), 0, "weeks start on Monday");
+        let last = stats.series.last().unwrap();
+        assert_eq!((last.work_seconds, last.session_count), (3600, 1));
+        // Sessions of the same week are merged.
+        assert_eq!(stats.series.iter().map(|p| p.session_count).sum::<i64>(), 2);
+    }
+
+    #[test]
+    fn tc_ps04c_a_year_is_monthly_starting_on_the_first() {
+        let conn = setup();
+        insert(&conn, "WORK", 0, 3600, Some(4));
+        insert(&conn, "WORK", 40, 1800, Some(2));
+        let stats = period_stats_inner(&conn, Some(365)).unwrap();
+
+        assert_eq!(stats.granularity, Granularity::Month);
+        assert!((12..=13).contains(&stats.series.len()), "a year spans 12 or 13 calendar months");
+        assert!(stats.series.iter().all(|p| parse(&p.start).day() == 1));
+        for pair in stats.series.windows(2) {
+            let (a, b) = (parse(&pair[0].start), parse(&pair[1].start));
+            assert_eq!(a.checked_add_months(Months::new(1)), Some(b), "months are consecutive");
+        }
+        assert_eq!(stats.series.iter().map(|p| p.session_count).sum::<i64>(), 2);
+        assert!(stats.series.last().unwrap().work_seconds >= 3600);
+    }
+
+    #[test]
+    fn tc_ps04d_all_time_granularity_follows_the_history_span() {
+        let conn = setup();
+        // Empty history: a single, current day.
+        let empty = period_stats_inner(&conn, None).unwrap();
+        assert_eq!((empty.granularity, empty.series.len()), (Granularity::Day, 1));
+
+        insert(&conn, "WORK", 10, 600, None);
+        let short = period_stats_inner(&conn, None).unwrap();
+        assert_eq!(short.granularity, Granularity::Day, "11 days of history");
+        assert_eq!(short.series.len(), 11);
+        assert_eq!(short.series[0].session_count, 1);
+
+        insert(&conn, "WORK", 60, 600, None);
+        let medium = period_stats_inner(&conn, None).unwrap();
+        assert_eq!(medium.granularity, Granularity::Week, "61 days of history");
+
+        insert(&conn, "WORK", 400, 600, None);
+        let long = period_stats_inner(&conn, None).unwrap();
+        assert_eq!(long.granularity, Granularity::Month, "401 days of history");
+        assert_eq!(long.series.iter().map(|p| p.session_count).sum::<i64>(), 3);
+        assert!(long.series.len() >= 13);
     }
 
     #[test]
@@ -345,6 +465,6 @@ mod tests {
         assert_eq!(stats.avg_rating, None);
         assert!(stats.hourly.is_empty());
         assert_eq!(stats.duration_buckets.len(), 5);
-        assert_eq!(stats.weekly.len(), 1, "an empty history still has the current week");
+        assert_eq!(stats.series.len(), 1, "an empty history still has the current bucket");
     }
 }

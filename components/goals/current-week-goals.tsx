@@ -188,7 +188,7 @@ function GoalRow({
   };
 
   const iconBtn =
-    "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div className="group rounded-lg border border-border p-4 transition-colors duration-150 hover:border-muted-foreground/25">
@@ -229,7 +229,7 @@ function GoalRow({
             </Button>
           </div>
         ) : (
-          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+          <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100">
             <button
               type="button"
               onClick={() =>
@@ -330,7 +330,7 @@ export function CurrentWeekGoals({
     g.type === "WORK" ? projects.find((p) => p.id === g.projectId)?.color : tags.find((x) => x.id === g.tagId)?.color;
 
   return (
-    <Card className="flex h-auto flex-col lg:h-full">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader className="flex-row items-center justify-between gap-3">
         <CardTitle>
           <Target className="text-primary" />
@@ -370,7 +370,7 @@ export function CurrentWeekGoals({
           )}
         </AnimatePresence>
 
-        <div className="min-h-0 flex-1 space-y-3 md:overflow-y-auto">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
           {error ? (
             <ErrorState message={error} onRetry={onRetry} />
           ) : isLoading || !goals ? (

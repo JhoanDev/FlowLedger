@@ -83,22 +83,24 @@ function Row({
   htmlFor?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
-      <div className="min-w-0 space-y-0.5">
-        {htmlFor ? (
-          <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
-            {label}
-          </label>
-        ) : (
-          <p className="text-sm font-medium text-foreground">{label}</p>
-        )}
-        {description && (
-          <p className="text-[13px] leading-5 text-muted-foreground">
-            {description}
-          </p>
-        )}
+    <div className="@container">
+      <div className="flex flex-col gap-3 px-4 py-3 @md:flex-row @md:items-center @md:justify-between @md:gap-6 @md:px-5">
+        <div className="min-w-0 space-y-0.5">
+          {htmlFor ? (
+            <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
+              {label}
+            </label>
+          ) : (
+            <p className="text-sm font-medium text-foreground">{label}</p>
+          )}
+          {description && (
+            <p className="text-[13px] leading-5 text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0">{control}</div>
       </div>
-      <div className="shrink-0">{control}</div>
     </div>
   );
 }
@@ -191,14 +193,16 @@ export default function SettingsPage() {
   );
 
   return (
-    <AppLayout title={t("settings.title")} subtitle={t("settings.subtitle")} actions={savedIndicator}>
-      <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="w-full max-w-3xl space-y-8 pb-4">
+    <AppLayout fit title={t("settings.title")} subtitle={t("settings.subtitle")} actions={savedIndicator}>
+      <motion.div variants={stagger(0.05)} initial="hidden" animate="show" className="flex w-full max-w-3xl flex-col gap-8 desktop:h-full @3xl:max-w-none">
         {loadError && (
           <FormError>
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             {t("settings.loadFailed")}
           </FormError>
         )}
+        <div className="grid grid-cols-1 items-start gap-8 @3xl:grid-cols-2 desktop:min-h-0 desktop:flex-1 desktop:grid-rows-[minmax(0,1fr)] desktop:items-stretch">
+        <div className="flex min-h-0 min-w-0 flex-col gap-8 desktop:overflow-y-auto">
         <Section icon={Palette} title={t("settings.appearance")}>
           <Row
             label={t("settings.theme")}
@@ -296,8 +300,10 @@ export default function SettingsPage() {
           />
         </Section>
 
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-col gap-8 desktop:overflow-y-auto">
         <Section icon={Database} title={t("settings.data")}>
-          <div className="px-4 py-4 sm:px-5">
+          <div className="px-4 py-3 sm:px-5">
             <p className="flex items-start gap-2 rounded-md bg-success-muted/60 px-3 py-2 text-[13px] leading-5 text-success-muted-foreground">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               {t("settings.dataVaultDesc")}
@@ -347,6 +353,8 @@ export default function SettingsPage() {
             }
           />
         </Section>
+        </div>
+        </div>
 
         <motion.footer variants={fadeUp} className="flex items-center gap-3 px-1 pt-2 text-xs text-muted-foreground">
           <BrandMark size={24} />

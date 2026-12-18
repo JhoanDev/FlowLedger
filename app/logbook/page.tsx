@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { AppLayout } from "@/components/layout/app-layout";
 import { LogbookCalendar } from "@/components/logbook/logbook-calendar";
 import { SessionReviewList } from "@/components/logbook/session-review-list";
@@ -26,9 +27,20 @@ export default function LogbookPage() {
   } = useLogbook();
   const { t } = useTranslation();
 
+  // Stacked layout (narrow): the list sits below the calendar, so bring it into view on pick.
+  const listRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const list = listRef.current;
+    if (!selectedDate || !list?.parentElement) return;
+    const stacked = getComputedStyle(list.parentElement).gridTemplateColumns.split(" ").length === 1;
+    if (!stacked) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [selectedDate]);
+
   return (
     <AppLayout title={t("logbook.title")} subtitle={t("logbook.subtitle")}>
-      <div className="grid h-auto w-full grid-cols-1 gap-4 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:gap-6">
+      <div className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:gap-6">
         <div className="min-h-0 min-w-0">
           <LogbookCalendar
             currentMonth={currentMonth}
@@ -44,7 +56,7 @@ export default function LogbookPage() {
           />
         </div>
 
-        <div className="min-h-0 min-w-0">
+        <div ref={listRef} className="min-h-0 min-w-0 scroll-mt-2">
           <SessionReviewList
             date={selectedDate}
             activities={selectedActivities}

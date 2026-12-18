@@ -48,7 +48,6 @@ const ptBR = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
-    repeatLast: "Repetir Última Sessão",
     openInLogbook: "Abrir no diário",
     openProjects: "Abrir projetos",
     openTags: "Abrir tags",
@@ -403,12 +402,19 @@ const ptBR = {
     sessions: "Sessões",
     avgDuration: "Sessão média",
     avgRating: "Avaliação média",
-    weeklyEvolution: "Evolução semanal",
+    evolution: "Evolução",
+    granularity: {
+      day: "Por dia",
+      week: "Por semana",
+      month: "Por mês",
+    },
     hourByWeekday: "Hora do dia × dia da semana",
     sessionLength: "Duração das sessões",
-    ratingEvolution: "Avaliação média por semana",
+    ratingEvolution: "Avaliação média",
     workByProject: "Trabalho por projeto",
     studyByTag: "Estudo por tag",
+    others_one: "{{count}} outro",
+    others_other: "{{count}} outros",
     bucket: {
       lt15: "< 15 min",
       "15to30": "15–30 min",
@@ -425,6 +431,7 @@ const ptBR = {
     actions: "Ações Rápidas",
     startWork: "Iniciar Sessão de Trabalho",
     startStudy: "Iniciar Sessão de Estudo",
+    repeatLast: "Repetir Última Sessão",
     toggleTheme: "Alternar Tema",
     hint: "Abrir paleta de comandos",
     title: "Paleta de comandos",

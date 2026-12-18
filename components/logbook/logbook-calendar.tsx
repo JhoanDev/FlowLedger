@@ -66,7 +66,7 @@ export function LogbookCalendar({
   const monthSeconds = days.reduce((sum, d) => sum + (d.totalSeconds || 0), 0);
 
   return (
-    <Card className="flex h-auto w-full min-h-0 flex-col lg:h-full lg:overflow-hidden">
+    <Card className="flex h-full min-h-0 w-full flex-col @4xl:overflow-hidden">
       <CardHeader className="flex-row items-center justify-between gap-3 pb-3 xl:pb-3">
         <div className="min-w-0">
           <CardTitle>
@@ -92,7 +92,7 @@ export function LogbookCalendar({
         </div>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col pt-0 xl:pt-0">
+      <CardContent className="@container flex min-h-0 flex-1 flex-col pt-0 xl:pt-0">
         <div className="mb-1.5 grid shrink-0 grid-cols-7 gap-1.5" aria-hidden>
           {weekdays.map((d) => (
             <div key={d} className="py-1 text-center text-[11px] font-medium capitalize text-muted-foreground">
@@ -102,7 +102,7 @@ export function LogbookCalendar({
           ))}
         </div>
 
-        <div className="min-h-0 flex-1 md:overflow-y-auto">
+        <div className="min-h-0 flex-1 @4xl:overflow-y-auto">
           {error ? (
             <ErrorState message={error} onRetry={onRetry} />
           ) : isLoading ? (

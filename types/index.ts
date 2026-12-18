@@ -234,8 +234,11 @@ export interface AppSettings {
 
 // ─── Period stats (/stats) ──────────────────────────────────────
 
-export interface WeekPoint {
-  weekStart: string; // Monday, YYYY-MM-DD
+/** Size of one point of the evolution charts; shorter periods get finer buckets. */
+export type TimeGranularity = "day" | "week" | "month";
+
+export interface TimePoint {
+  start: string; // first day of the bucket, YYYY-MM-DD: the day, the week's Monday or the 1st of the month
   workSeconds: number;
   studySeconds: number;
   sessionCount: number;
@@ -269,7 +272,8 @@ export interface PeriodStats {
   studySeconds: number;
   avgDurationSeconds: number;
   avgRating: number | null;
-  weekly: WeekPoint[];
+  granularity: TimeGranularity;
+  series: TimePoint[]; // one point per bucket, empty ones included
   hourly: HourCell[];
   durationBuckets: DurationBucket[];
   workByProject: RankedItem[];

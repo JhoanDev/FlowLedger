@@ -140,10 +140,10 @@ export default function ProjectsPage() {
 
   return (
     <AppLayout title={t("projects.title")} subtitle={t("projects.clickToFilter")}>
-      <div className="grid h-auto grid-cols-1 gap-4 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(320px,2fr)_3fr] xl:gap-6">
+      <div className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:grid-cols-[minmax(20rem,2fr)_3fr] xl:gap-6">
         <Card
           className={cn(
-            "flex min-h-[420px] flex-col lg:h-full lg:min-h-0 lg:overflow-hidden",
+            "flex min-h-[26rem] flex-col @4xl:h-full @4xl:min-h-0 @4xl:overflow-hidden",
             activeTab === "PROJECTS" ? "theme-work" : "theme-study"
           )}
         >
@@ -205,7 +205,7 @@ export default function ProjectsPage() {
           </AnimatePresence>
         </Card>
 
-        <div className="min-h-0 min-w-0 lg:h-full">
+        <div className="min-h-0 min-w-0 @4xl:h-full">
           <FilteredSessionsView
             type={viewer?.type ?? null}
             id={viewer?.id ?? null}

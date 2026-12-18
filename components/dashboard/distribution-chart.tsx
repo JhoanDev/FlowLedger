@@ -56,7 +56,7 @@ function Donut({
   const pct = focused && data.total > 0 ? Math.round((focused.value / data.total) * 100) : null;
 
   return (
-    <div className="relative aspect-square w-full max-w-[96px] shrink-0 @xs:max-w-[132px]">
+    <div className="relative aspect-square w-full max-w-[132px] shrink-0">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full -rotate-90" aria-hidden>
         <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-muted" />
         {arcs.map((a, i) => {
@@ -105,7 +105,7 @@ export function DistributionChartCard({ data, isLoading, error, onRetry }: Distr
   };
 
   return (
-    <Card className="flex min-h-[260px] flex-col md:h-full md:min-h-0">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader>
         <CardTitle>
           <Briefcase className="text-work" />
@@ -113,53 +113,57 @@ export function DistributionChartCard({ data, isLoading, error, onRetry }: Distr
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="@container flex min-h-0 flex-1 items-center gap-3 @xs:gap-5">
-        {error ? (
-          <ErrorState message={error} onRetry={onRetry} className="w-full" />
-        ) : isLoading || !data ? (
-          <>
-            <div className="shimmer aspect-square w-full max-w-[96px] shrink-0 rounded-full @xs:max-w-[132px]" />
-            <div className="flex-1 space-y-2.5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="shimmer h-3.5 w-full rounded" />
-              ))}
-            </div>
-          </>
-        ) : data.slices.length === 0 ? (
-          <EmptyState icon={PieChart} title={t("common.empty")} size="sm" className="w-full" />
-        ) : (
-          <>
-            <Donut data={data} active={active} onActive={setActive} onOpen={openSlice} />
-            <ul className="-my-1 max-h-full min-w-0 flex-1 space-y-0.5 self-stretch overflow-y-auto py-1" onMouseLeave={() => setActive(null)}>
-              {data.slices.map((slice) => {
-                const pct = data.total > 0 ? Math.round((slice.value / data.total) * 100) : 0;
-                const isActive = active === slice.label;
-                return (
-                  <li key={slice.label}>
-                    <button
-                      type="button"
-                      onClick={() => openSlice(slice)}
-                      title={slice.id !== null ? t("session.openProject", { name: slice.label }) : undefined}
-                      onMouseEnter={() => setActive(slice.label)}
-                      onFocus={() => setActive(slice.label)}
-                      onBlur={() => setActive(null)}
-                      className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-150",
-                        "outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        isActive ? "bg-accent/70 text-foreground" : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: slice.color }} />
-                      <span className="min-w-0 flex-1 truncate font-medium">{slice.label}</span>
-                      <span className="shrink-0 tabular-nums text-foreground">{fmt.hours(slice.value)}</span>
-                      <span className="hidden w-9 shrink-0 text-right tabular-nums text-muted-foreground @sm:block">{pct}%</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
+      {/* The container is the CardContent; the layout lives on its child (a container never matches its own queries). */}
+      <CardContent className="@container min-h-0 flex-1 overflow-y-auto">
+        {/* Narrow card: donut above the legend. Wider: side by side. */}
+        <div className="flex flex-col items-center gap-4 @xs:flex-row @xs:items-start @xs:gap-5">
+          {error ? (
+            <ErrorState message={error} onRetry={onRetry} className="w-full" />
+          ) : isLoading || !data ? (
+            <>
+              <div className="shimmer aspect-square w-full max-w-[132px] shrink-0 rounded-full" />
+              <div className="w-full flex-1 space-y-2.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="shimmer h-3.5 w-full rounded" />
+                ))}
+              </div>
+            </>
+          ) : data.slices.length === 0 ? (
+            <EmptyState icon={PieChart} title={t("common.empty")} size="sm" className="w-full" />
+          ) : (
+            <>
+              <Donut data={data} active={active} onActive={setActive} onOpen={openSlice} />
+              <ul className="w-full min-w-0 flex-1 space-y-0.5" onMouseLeave={() => setActive(null)}>
+                {data.slices.map((slice) => {
+                  const pct = data.total > 0 ? Math.round((slice.value / data.total) * 100) : 0;
+                  const isActive = active === slice.label;
+                  return (
+                    <li key={slice.label}>
+                      <button
+                        type="button"
+                        onClick={() => openSlice(slice)}
+                        title={slice.id !== null ? t("session.openProject", { name: slice.label }) : undefined}
+                        onMouseEnter={() => setActive(slice.label)}
+                        onFocus={() => setActive(slice.label)}
+                        onBlur={() => setActive(null)}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-150",
+                          "outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          isActive ? "bg-accent/70 text-foreground" : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: slice.color }} />
+                        <span className="min-w-0 flex-1 truncate font-medium">{slice.label}</span>
+                        <span className="shrink-0 tabular-nums text-foreground">{fmt.hours(slice.value)}</span>
+                        <span className="w-9 shrink-0 text-right tabular-nums text-muted-foreground @xs:hidden @sm:block">{pct}%</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

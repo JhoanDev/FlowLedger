@@ -164,7 +164,7 @@ export function EditSessionDialog({ activity, open, onOpenChange, onSaved }: Edi
         </Button>
         <Button onClick={handleSave} disabled={!valid} loading={saving}>
           {!saving && <Check className="h-4 w-4" />}
-          {t("session.save")}
+          {t("common.save")}
         </Button>
       </DialogFooter>
     </Dialog>

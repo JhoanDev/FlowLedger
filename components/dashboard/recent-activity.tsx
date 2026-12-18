@@ -40,7 +40,7 @@ export function RecentActivity({
   const { t } = useTranslation();
 
   return (
-    <Card className="flex min-h-[320px] flex-col md:h-full md:min-h-0">
+    <Card className="flex h-full min-h-0 flex-col">
       <CardHeader className="flex-row items-center justify-between gap-2">
         <CardTitle className="min-w-0">
           <History className="text-muted-foreground" />
@@ -48,7 +48,7 @@ export function RecentActivity({
         </CardTitle>
         {action}
       </CardHeader>
-      <CardContent className="min-h-0 flex-1 px-2 pt-2 xl:px-3 xl:pt-2 md:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 xl:px-3 xl:pt-2">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${listKey}-${error ? "error" : isLoading ? "loading" : "ready"}`}

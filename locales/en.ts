@@ -48,7 +48,6 @@ const en = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
-    repeatLast: "Repeat Last Session",
     openInLogbook: "Open in logbook",
     openProjects: "Open projects",
     openTags: "Open tags",
@@ -403,12 +402,19 @@ const en = {
     sessions: "Sessions",
     avgDuration: "Avg. session",
     avgRating: "Avg. rating",
-    weeklyEvolution: "Weekly evolution",
+    evolution: "Evolution",
+    granularity: {
+      day: "Per day",
+      week: "Per week",
+      month: "Per month",
+    },
     hourByWeekday: "Hour of day × weekday",
     sessionLength: "Session length",
-    ratingEvolution: "Average rating per week",
+    ratingEvolution: "Average rating",
     workByProject: "Work by project",
     studyByTag: "Study by tag",
+    others_one: "{{count}} other",
+    others_other: "{{count}} others",
     bucket: {
       lt15: "< 15 min",
       "15to30": "15–30 min",
@@ -425,6 +431,7 @@ const en = {
     actions: "Quick Actions",
     startWork: "Start Work Session",
     startStudy: "Start Study Session",
+    repeatLast: "Repeat Last Session",
     toggleTheme: "Toggle Theme",
     hint: "Open command palette",
     title: "Command palette",

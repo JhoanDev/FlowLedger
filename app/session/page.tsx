@@ -191,11 +191,11 @@ export default function SessionPage() {
 
   return (
     <AppLayout title={sessionState === "ACTIVE" ? undefined : t("session.title")}>
-      <div className={cn("flex h-auto w-full flex-col transition-colors duration-500 lg:h-full", themeClass)}>
+      <div className={cn("flex h-full w-full flex-col transition-colors duration-500", themeClass)}>
         <AnimatePresence mode="wait">
           {sessionState === "IDLE" && (
-            <motion.div key="idle" {...stateTransition} className="grid h-auto grid-cols-1 gap-4 lg:h-full lg:min-h-0 lg:grid-cols-2 xl:gap-6">
-              <div className="flex min-h-[400px] flex-col lg:min-h-0">
+            <motion.div key="idle" {...stateTransition} className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:min-h-0 @4xl:grid-cols-2 xl:gap-6">
+              <div className="flex min-h-[400px] flex-col @4xl:min-h-0">
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "config" ? (
                     <motion.div key="config-form" {...fade} className="h-full">
@@ -214,7 +214,7 @@ export default function SessionPage() {
                   )}
                 </AnimatePresence>
               </div>
-              <div className="flex min-h-[400px] flex-col lg:min-h-0">
+              <div className="flex min-h-[400px] flex-col @4xl:min-h-0">
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "manual" ? (
                     <motion.div key="manual-form" {...fade} className="h-full">
@@ -253,7 +253,7 @@ export default function SessionPage() {
           )}
 
           {sessionState === "REVIEW" && (
-            <motion.div key="review" {...stateTransition} className="flex h-full items-start justify-center py-2 lg:items-center">
+            <motion.div key="review" {...stateTransition} className="flex h-full items-start justify-center py-2 @xl:items-center">
               <SessionReviewForm onSave={handleReviewSaved} onDiscard={handleReviewDiscarded} summary={summary} className="max-w-lg" />
             </motion.div>
           )}
