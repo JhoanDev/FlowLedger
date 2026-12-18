@@ -231,3 +231,47 @@ export interface AppSettings {
   strictModeDefault: boolean;
   notificationsEnabled: boolean;
 }
+
+// ─── Period stats (/stats) ──────────────────────────────────────
+
+export interface WeekPoint {
+  weekStart: string; // Monday, YYYY-MM-DD
+  workSeconds: number;
+  studySeconds: number;
+  sessionCount: number;
+  avgRating: number | null;
+}
+
+export interface HourCell {
+  weekday: number; // 0 = Monday … 6 = Sunday
+  hour: number; // 0-23
+  seconds: number;
+}
+
+export type DurationBucketKey = "lt15" | "15to30" | "30to60" | "60to120" | "gt120";
+
+export interface DurationBucket {
+  key: DurationBucketKey;
+  count: number;
+}
+
+export interface RankedItem {
+  id: number;
+  name: string;
+  color: string;
+  seconds: number;
+}
+
+export interface PeriodStats {
+  days: number | null; // null = all time
+  sessionCount: number;
+  workSeconds: number;
+  studySeconds: number;
+  avgDurationSeconds: number;
+  avgRating: number | null;
+  weekly: WeekPoint[];
+  hourly: HourCell[];
+  durationBuckets: DurationBucket[];
+  workByProject: RankedItem[];
+  studyByTag: RankedItem[];
+}

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   ClipboardList,
   Command,
@@ -132,6 +133,7 @@ export function CommandPalette() {
       { id: "nav-projects", group: "navigation", label: t("nav.projects"), icon: Folder, action: () => go("/projects") },
       { id: "nav-goals", group: "navigation", label: t("nav.goals"), icon: Flame, action: () => go("/goals") },
       { id: "nav-logbook", group: "navigation", label: t("nav.logbook"), icon: BookOpen, action: () => go("/logbook") },
+      { id: "nav-stats", group: "navigation", label: t("nav.stats"), icon: BarChart3, action: () => go("/stats") },
       { id: "nav-settings", group: "navigation", label: t("nav.settings"), icon: Settings, action: () => go("/settings") },
       { id: "start-work", group: "actions", label: t("commandPalette.startWork"), icon: Play, action: startSession({ panel: "config", type: "WORK" }) },
       { id: "start-study", group: "actions", label: t("commandPalette.startStudy"), icon: GraduationCap, action: startSession({ panel: "config", type: "STUDY" }) },

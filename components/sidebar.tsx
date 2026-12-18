@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand-mark";
 import {
+  BarChart3,
   BookOpen,
   Settings,
   LayoutDashboard,
@@ -130,6 +131,7 @@ export function Sidebar({
     { icon: Folder, label: t("nav.projects"), href: "/projects" },
     { icon: Flame, label: t("nav.goals"), href: "/goals" },
     { icon: BookOpen, label: t("nav.logbook"), href: "/logbook" },
+    { icon: BarChart3, label: t("nav.stats"), href: "/stats" },
   ];
 
   const isActive = (href: string) =>

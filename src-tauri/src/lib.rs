@@ -69,6 +69,7 @@ pub fn run() {
             commands::stats::get_consistency_days,
             commands::stats::get_calendar_days,
             commands::stats::get_study_tag_ranking,
+            commands::period_stats::get_period_stats,
             // Dashboard / Activities
             commands::dashboard::get_recent_activities,
             commands::dashboard::get_activities_by_date,

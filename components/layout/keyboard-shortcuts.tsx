@@ -8,8 +8,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { SHOW_SHORTCUTS_EVENT } from "@/lib/shortcuts-help";
 
-const SCREENS = ["/", "/session", "/projects", "/goals", "/logbook", "/settings"] as const;
-const SCREEN_KEYS = ["dashboard", "session", "projects", "goals", "logbook", "settings"] as const;
+const SCREENS = ["/", "/session", "/projects", "/goals", "/logbook", "/stats", "/settings"] as const;
+const SCREEN_KEYS = ["dashboard", "session", "projects", "goals", "logbook", "stats", "settings"] as const;
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;

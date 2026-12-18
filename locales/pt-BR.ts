@@ -6,6 +6,7 @@ const ptBR = {
     projects: "Projetos & Tags",
     goals: "Metas & Sequências",
     logbook: "Diário",
+    stats: "Estatísticas",
     settings: "Configurações",
   },
 
@@ -380,6 +381,35 @@ const ptBR = {
     longBreakBody: "Ótimo trabalho. Faça uma pausa longa.",
     breakOver: "Pausa terminou",
     breakOverBody: "Hora de voltar ao foco.",
+  },
+  // ─── Statistics ──────────────────────────────────────────────
+  stats: {
+    title: "Estatísticas",
+    subtitle: "Como seu tempo é gasto em um período.",
+    period: "Período",
+    days_one: "{{count}} dia",
+    days_other: "{{count}} dias",
+    year: "1 ano",
+    allTime: "Tudo",
+    noData: "Nenhuma sessão neste período.",
+    workTime: "Tempo de trabalho",
+    studyTime: "Tempo de estudo",
+    sessions: "Sessões",
+    avgDuration: "Sessão média",
+    avgRating: "Avaliação média",
+    weeklyEvolution: "Evolução semanal",
+    hourByWeekday: "Hora do dia × dia da semana",
+    sessionLength: "Duração das sessões",
+    ratingEvolution: "Avaliação média por semana",
+    workByProject: "Trabalho por projeto",
+    studyByTag: "Estudo por tag",
+    bucket: {
+      lt15: "< 15 min",
+      "15to30": "15–30 min",
+      "30to60": "30–60 min",
+      "60to120": "1–2 h",
+      gt120: "> 2 h",
+    },
   },
   // ─── Command Palette ─────────────────────────────────────────
   commandPalette: {

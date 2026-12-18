@@ -6,6 +6,7 @@ const en = {
     projects: "Projects & Tags",
     goals: "Goals & Streaks",
     logbook: "Logbook",
+    stats: "Statistics",
     settings: "Settings",
   },
 
@@ -380,6 +381,35 @@ const en = {
     longBreakBody: "Great work. Take a long break.",
     breakOver: "Break over",
     breakOverBody: "Time to focus again.",
+  },
+  // ─── Statistics ──────────────────────────────────────────────
+  stats: {
+    title: "Statistics",
+    subtitle: "How your time is spent over a period.",
+    period: "Period",
+    days_one: "{{count}} day",
+    days_other: "{{count}} days",
+    year: "1 year",
+    allTime: "All time",
+    noData: "No sessions in this period.",
+    workTime: "Work time",
+    studyTime: "Study time",
+    sessions: "Sessions",
+    avgDuration: "Avg. session",
+    avgRating: "Avg. rating",
+    weeklyEvolution: "Weekly evolution",
+    hourByWeekday: "Hour of day × weekday",
+    sessionLength: "Session length",
+    ratingEvolution: "Average rating per week",
+    workByProject: "Work by project",
+    studyByTag: "Study by tag",
+    bucket: {
+      lt15: "< 15 min",
+      "15to30": "15–30 min",
+      "30to60": "30–60 min",
+      "60to120": "1–2 h",
+      gt120: "> 2 h",
+    },
   },
   // ─── Command Palette ─────────────────────────────────────────
   commandPalette: {
