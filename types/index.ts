@@ -219,7 +219,7 @@ export interface SessionWithRelations extends Session {
 }
 
 export type ThemeOption = "light" | "dark" | "system";
-export type LanguageOption = "en" | "pt" | "es";
+export type LanguageOption = "en" | "pt";
 export type TimeFormatOption = "12h" | "24h";
 export type DateFormatOption = "US" | "BR";
 

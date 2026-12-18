@@ -39,14 +39,15 @@ function applyThemeClass(theme: ThemeOption) {
 }
 
 function applyLanguage(language: LanguageOption) {
-  // Map the app's LanguageOption to i18n locale keys
+  // Map the app's LanguageOption to i18n locale keys. A saved value we no
+  // longer ship (e.g. "es") falls back to English.
   const localeMap: Record<LanguageOption, string> = {
     en: "en",
     pt: "pt-BR",
-    es: "en", // es not implemented yet, fallback to en
   };
-  i18n.changeLanguage(localeMap[language]);
-  window.document.documentElement.lang = localeMap[language];
+  const locale = localeMap[language] ?? localeMap.en;
+  i18n.changeLanguage(locale);
+  window.document.documentElement.lang = locale;
 }
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
