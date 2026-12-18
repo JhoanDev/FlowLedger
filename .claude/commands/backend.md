@@ -1,24 +1,39 @@
+---
+description: "Regras do backend Rust do FlowLedger (Tauri v2, commands async, Result sem panics, DbPool, SQL parametrizado, padrões rusqlite, models e naming). Use ao criar ou alterar código em src-tauri/src/."
+---
+
 # Backend Rules — Tauri v2 + Rust + SQLite
 
 Diretrizes para o backend Rust do FlowLedger. Siga estes padrões ao adicionar
-ou modificar funcionalidades.
+ou modificar funcionalidades. Schema e migrations: `/database`. Testes:
+`/test-backend`.
 
 ## 1. Estrutura de Módulos
 
 ```text
 src-tauri/src/
 ├── main.rs          # Apenas chama app_lib::run()
-├── lib.rs           # Registra plugins, setup() e handlers de comandos
-├── error.rs         # Helper db_err()
+├── lib.rs           # Registra plugins (dialog, log, notification, global-shortcut), setup() (DB, bandeja, atalho) e generate_handler![]
+├── tray.rs          # Bandeja do sistema + comando set_tray_tooltip (só emite eventos)
+├── error.rs         # db_err() — sem uso hoje; os commands usam map_err com contexto
 ├── commands/        # Um arquivo por domínio (ex: projects.rs, sessions.rs)
-├── database/        # init_db(), DbPool (Mutex<Connection>) e migrations.rs
+├── database/        # init_db() + banco legado (mod.rs), DbPool (connection.rs), migrations.rs
 └── models/          # DTOs puros (apenas structs com Serde, sem lógica de DB)
 ```
 
 ## 2. Regras Invioláveis
 
 - **Zero panics:** Todo `#[tauri::command]` retorna `Result<T, String>`.
-  Nunca use `.unwrap()` ou `.expect()`. Use `?` ou `.map_err()`.
+  Nunca use `.unwrap()` ou `.expect()` no código do app (em
+  `#[cfg(test)]` é permitido). Use `.map_err(|e| format!("Contexto: {}", e))?`
+  — `rusqlite::Error` não vira `String` sozinho, então `?` puro não compila.
+- **Lógica fora do command:** a lógica vive em
+  `fn <nome>_inner(conn: &Connection, ...) -> Result<T, String>`; o command só
+  faz o lock e delega. Validações de negócio (ex.: WORK exige projeto) ficam
+  no `_inner`, cobertas por testes (`/test-backend`). `stats.rs` ainda não
+  segue: ao alterar um command dele, migre.
+- **Logs:** use `log::info!` / `log::warn!` / `log::error!`
+  (`tauri-plugin-log`). Nunca `println!`.
 - **Fora da thread principal:** Commands que acessam o banco ou disco usam
   `#[tauri::command(async)]`. Sem isso o Tauri executa o command na thread
   principal da janela e cada query congela a UI (animações, cliques). Só
@@ -34,17 +49,18 @@ src-tauri/src/
   Use escopo `{ let conn = db.0.lock().map_err(...)?; ... }` se necessário.
 - **Capabilities:** Declare permissões de novos plugins em
   `src-tauri/capabilities/default.json` (ex: `dialog:default`).
-- **Migrations Idempotentes:** Roda no setup. Use `CREATE TABLE IF NOT EXISTS`.
-  Para alterações, use `ALTER TABLE ... ADD COLUMN` tratando erros
-  caso a coluna já exista.
+- **Migrations:** sempre idempotentes. Como fazer cada tipo de mudança
+  (tabela, coluna, constraint): `/database`.
 
 ## 3. Padrões de Código & SQLite
 
 ### Leitura (query_map)
 
 ```rust
-let mut stmt = conn.prepare(SQL)?;
-let rows = stmt.query_map(params, |row| { ... })?;
+let mut stmt = conn.prepare(SQL).map_err(|e| format!("Query error: {}", e))?;
+let rows = stmt
+    .query_map(params, |row| { ... })
+    .map_err(|e| format!("Query error: {}", e))?;
 let mut results = Vec::new();
 for row in rows {
     results.push(row.map_err(|e| format!("Row error: {e}"))?);
@@ -57,7 +73,8 @@ Ok(results)
 Após `INSERT`, retorne a entidade usando `last_insert_rowid()`:
 
 ```rust
-conn.execute(INSERT_SQL, params)?;
+conn.execute(INSERT_SQL, params)
+    .map_err(|e| format!("Insert error: {}", e))?;
 let id = conn.last_insert_rowid();
 stmt.query_row(rusqlite::params![id], row_to_entity)
     .map_err(|e| format!("Fetch after insert: {e}"))
@@ -74,12 +91,8 @@ stmt.query_row(rusqlite::params![id], row_to_entity)
 
 ## 4. Exportação, Importação e Wipe
 
-- **Export (`export_data_vault`):** Executa `PRAGMA wal_checkpoint(TRUNCATE)`
-  para flush do WAL e copia o arquivo `.db`.
-- **Import (`import_data_vault`):** Remove arquivos WAL/SHM residuais,
-  substitui o `.db` e reinicia o app em release via `app.restart()`.
-- **Wipe (`wipe_all_data`):** Limpa os dados das tabelas respeitando a ordem de
-  FKs e reinsere as configurações padrão.
+Comportamento de `export_data_vault`, `import_data_vault` e `wipe_all_data`
+(WAL, restart, ordem de FKs): `/database`, seção 5.
 
 ## 5. Naming Conventions para Models
 
@@ -101,9 +114,6 @@ pub struct SessionWithRelations {
 
 ## 6. Checklist para Novo Command
 
-1. Criar/atualizar struct em `models/dominio.rs`
-2. Implementar fn em `commands/dominio.rs` -> `Result<T, String>`
-3. Registrar em `lib.rs` no `generate_handler![]`
-4. Criar método correspondente em `services/dominio.ts` no frontend
-5. Se necessário, adicionar permissão em `capabilities/default.json`
-6. Se alterar o schema, adicionar SQL idempotente em `migrations.rs`
+O checklist completo (model → `_inner` + command async → testes → `lib.rs` →
+service com mock só no navegador → capability → migration) está no
+`CLAUDE.md`, seção *Backend Rules*. Não duplique aqui.

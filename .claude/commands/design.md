@@ -1,17 +1,22 @@
+---
+description: "Design system do FlowLedger (estilo Linear/Raycast, tokens de cor, tipografia, radius, densidade, primitivos de components/ui, motion, acessibilidade e checklist de PR). Use ao criar, estilizar ou revisar qualquer tela ou componente."
+---
+
 # FlowLedger Design System
 
-Fonte de verdade visual e arquitetural da interface do FlowLedger.
+Fonte de verdade **visual** da interface do FlowLedger. Arquitetura, dados,
+estados e datas ficam em `/frontend`.
 
 ## 1. Princípios & Stack
 
 - **Estilo:** Minimal refinado (linha Linear/Raycast). Profundidade via
-  contraste de surfaces (`bg-card` vs `bg-background`) e bordas emissivas
-  inset. Elevação só em camadas flutuantes: `shadow-soft` (botões),
-  `shadow-elevated`, `shadow-overlay` (popovers, dialogs, toasts).
-- **Stack:** Next.js App Router (`output: 'export'`), Tailwind v4, Tauri v2,
-  Framer Motion, Lucide-react, i18next + react-i18next.
-- **RSC & Client:** `"use client"` em interativos. Buscas async priorizam
-  `<Suspense fallback={<Skeleton />}>`.
+  contraste de surfaces (`bg-card` vs `bg-background`) e a utility
+  `emissive-border` (o `Card` já aplica). Elevação só em camadas flutuantes:
+  `shadow-soft` (botões), `shadow-elevated`, `shadow-overlay` (popovers,
+  dialogs, toasts). Backdrop de modal: `bg-background/70 backdrop-blur-sm`.
+- **Stack:** Next.js (`output: 'export'`), Tailwind v4, Tauri v2, **Motion**
+  (`import { motion } from "motion/react"` — o pacote `framer-motion` não está
+  instalado), Lucide-react, i18next + react-i18next.
 - **Assets:** Tag `<img />` ou `<Image unoptimized />` (compatibilidade Tauri).
 
 ## 2. Cores & Tokens (`globals.css`)
@@ -35,8 +40,8 @@ Fonte de verdade visual e arquitetural da interface do FlowLedger.
 - **muted** (`--work-muted` + `--work-muted-foreground`): chips/badges
   passivos. Sempre parear ambos.
 
-*Evite branco/preto puros* para reduzir fadiga visual. Foco visível sempre
-via `focus-visible:ring-2`.
+*Evite branco/preto puros* para reduzir fadiga visual. Cor nova = variável
+nova em `globals.css` (temas `.dark` e `.light`), nunca valor solto.
 
 ## 3. Tipografia, Spacing & Radius
 
@@ -64,7 +69,8 @@ via `focus-visible:ring-2`.
   `loading`), `Card` (`interactive`), `Dialog`/`ConfirmDialog` (portal, foco
   preso, Esc), `SegmentedControl` (radiogroup com setas), `Switch`,
   `Tooltip`, `Field`/`FormError`, `EmptyState`, `Kbd`, `BrandMark`.
-  Toasts via `useToast()` (`providers/toast-provider`).
+  Toasts via `useToast()` (`providers/toast-provider`), com `action`
+  opcional (ex.: "Desfazer").
 - **Sessões:** `SessionItem` (`compact` | `detailed`) é a única forma de
   listar sessões (Dashboard, Diário, Projetos).
 - **Timer / Modo foco:** `components/activity/focus-stage.tsx` (glow ambiente
@@ -73,37 +79,63 @@ via `focus-visible:ring-2`.
 - **Ações destrutivas:** Sempre `ConfirmDialog tone="destructive"` explicando
   a consequência. Resultado comunicado por toast.
 - **Command Palette:** Ctrl+K / Cmd+K, padrão combobox/listbox. Ações que
-  abrem a Sessão usam `lib/session-intent.ts`.
-- **Mini-Player PiP:** Janela separada (`alwaysOnTop: true, decorations: false,
-  transparent: true`), `~280×80px`, drag region em todo o body (exceto botões).
-- **i18n:** Zero strings hardcoded. Use `t('chave')`. Plurais via
-  `Intl.PluralRules` ou ICU MessageFormat (nunca ternários manuais).
+  abrem uma tela já focada usam `lib/navigation-intent.ts`
+  (`useAppNavigate`); busca projetos, tags e datas. Outros atalhos:
+  Ctrl+1…7, Ctrl+N, Ctrl+L, `?` (`components/layout/keyboard-shortcuts.tsx`).
+- **Mini-Player PiP — planejado, ainda não implementado.** Não existe no
+  código nem no `tauri.conf.json`. Especificação para quando for feito:
+  janela separada (`alwaysOnTop: true, decorations: false, transparent:
+  true`), `~280×80px`, drag region em todo o body (exceto botões). A janela
+  nova precisa entrar em `windows` de `capabilities/default.json` (hoje só
+  `main`).
+- **i18n:** Zero strings hardcoded. Use `t('chave')`. Plurais com os sufixos
+  `_one`/`_other` do i18next + `count` (nunca ternários manuais).
 
 ## 5. Motion, Microinterações & Acessibilidade
 
 - **Presets (`lib/motion.ts`):** use `spring.snappy`/`spring.gentle`,
-  `duration.fast|base|slow` (150–250ms), `fadeUp`, `stagger()`,
-  `popover`. Não invente durações ad hoc.
-- **Transições:** `transition-colors duration-150` em hover; sem `scale` no
-  hover de botões (apenas `whileTap`); `layoutId` para indicadores.
-- **Reduced motion:** global via `<MotionConfig reducedMotion="user">` +
-  media query em `globals.css`. Loops (glow) checam `useReducedMotion()`.
+  `duration.fast|base|slow` (150–250ms), `ease`, `fadeIn`, `fadeUp`,
+  `stagger()`, `pageTransition`, `popover`. Não invente durações ad hoc.
+- **Feedback tátil:** tudo que é clicável usa `<Button>` (`motion.button` com
+  `whileTap={{ scale: 0.97 }}`). Sem `scale` no hover; hover com
+  `transition-colors duration-150`. `layoutId` para indicadores.
+- **Timer sem oscilação:** `tabular-nums` e cada dígito isolado:
+
+```tsx
+<AnimatePresence mode="popLayout">
+  <motion.span key={digit} className="font-mono tabular-nums">
+    {digit}
+  </motion.span>
+</AnimatePresence>
+```
+
+- **Reduced motion:** global via `<MotionConfig reducedMotion="user">`
+  (`providers/motion-provider.tsx`) + media query em `globals.css`. Loops
+  (glow) checam `useReducedMotion()`. Sem stagger nem scale com reduced motion.
 - **Timer inativo:** Desaturar via opacity (não mudar a cor original).
 - **Acessibilidade:**
-  - Desabilite stagger e scale hover se `prefers-reduced-motion` ativo.
-  - Hit targets mínimos de 40x40px desktop.
+  - Foco visível sempre: `focus-visible:ring-2 focus-visible:ring-ring`.
+  - Hit targets mínimos de 40×40px. Exceção: `Button size="icon-sm"` (32px)
+    só para ações secundárias inline (navegar mês, salvar/cancelar edição
+    inline).
+  - Botão só com ícone sempre tem `aria-label` traduzido.
   - Status via cor + ícone + texto (nunca apenas cor).
   - Keyboard: `Tab` em ordem visual; `Esc` fecha modais/palette.
 
 ## 6. Estrutura de Pastas
 
 ```text
-/app/                  # globals.css, layout, rotas i18n
-/components/           # ui/ (primitivos), dashboard/, logbook/, activity/
-/hooks/                # use-async (SWR), use-now, use-formatters, timers
-/lib/                  # utils (cn), motion, format (Intl), session-intent
-/services/             # Chamadas invokeTauri + mock fallbacks
-/types/                # db.ts, dto.ts
+app/            # uma pasta por rota (page.tsx), layout.tsx, globals.css
+components/     # ui/ (primitivos), layout/ (AppShell, AppLayout, titlebar),
+                # activity/, dashboard/, goals/, logbook/, projects/,
+                # sessions/, command-palette/, stats/
+hooks/          # use-async, use-now, use-formatters, timers, useGoals/useStats/useLogbook
+lib/            # utils (cn), motion, format (Intl, ordem de data pela config), i18n, navigation-intent
+providers/      # motion, i18n, settings, toast, session, command-palette
+services/       # invokeTauri + mocks (mock só no navegador)
+mocks/          # dados fake do navegador
+locales/        # en.ts, pt-BR.ts
+types/          # index.ts (espelha as structs Rust)
 ```
 
 ## 7. Checklist de PR
@@ -112,9 +144,10 @@ via `focus-visible:ring-2`.
 - [ ] Zero string hardcoded em UI (traduzidas via `t()`).
 - [ ] `tabular-nums` em timers e contadores.
 - [ ] `focus-visible:ring-*` em todo elemento interativo.
+- [ ] Loading, vazio e erro tratados (ver `/frontend`).
 - [ ] Datas `YYYY-MM-DD` via `parseLocalDate`/`toLocalISODate` (nunca
       `new Date("YYYY-MM-DD")` nem `toISOString()` para o dia local).
 - [ ] Sem `Date.now()` no render: use `useNow()`.
-- [ ] Testado em 320px de largura (tiling-friendly).
+- [ ] Testado na janela mínima do app (960×600) e em tela larga.
 - [ ] Versão sincronizada nos 3 arquivos (`package.json`, Cargo, tauri.conf)
       se for release.

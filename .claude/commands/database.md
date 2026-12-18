@@ -1,7 +1,15 @@
+---
+description: "Schema SQLite do FlowLedger, regras de migração (coluna nova, recriação de tabela, banco legado), mapeamento TS↔SQLite e export/import/wipe. Use ao alterar o schema, escrever migrations ou queries que dependem de constraints."
+---
+
 # FlowLedger Database Schema
 
-SQLite local-first, gerenciado via `rusqlite` (bundled). Migrations rodam
-no setup.
+SQLite local-first, gerenciado via `rusqlite` (bundled). Arquivo único
+`flowledger.db` no app data dir.
+
+**Fonte de verdade do schema:** `src-tauri/src/database/migrations.rs`
+(`CREATE_TABLES`). Leia o arquivo antes de alterar o schema; não copie o SQL
+para este guia (ele desatualiza).
 
 ## 1. Relacionamentos
 
@@ -17,89 +25,33 @@ weekly_goals                      settings (chave-valor)
 - `weekly_goals.project_id` → `projects.id` (ON DELETE SET NULL)
 - `weekly_goals.tag_id` → `tags.id` (ON DELETE SET NULL)
 
-## 2. SQL de Criação (Schema Completo)
+## 2. Regras que o código assume
 
-```sql
-CREATE TABLE IF NOT EXISTS projects (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL UNIQUE,
-    color       TEXT NOT NULL DEFAULT '#8b5cf6',
-    archived    INTEGER NOT NULL DEFAULT 0,
-    created_at  DATETIME NOT NULL DEFAULT (datetime('now'))
-);
+**No schema (CHECK / UNIQUE / DEFAULT):**
 
-CREATE TABLE IF NOT EXISTS tags (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL UNIQUE,
-    color       TEXT NOT NULL DEFAULT '#a78bfa',
-    created_at  DATETIME NOT NULL DEFAULT (datetime('now'))
-);
+- `projects.name` e `tags.name` são `UNIQUE`. Cor padrão `#8b5cf6` (projeto)
+  e `#a78bfa` (tag). `projects.archived` é `INTEGER` 0/1.
+- `sessions.type` ∈ `WORK`/`STUDY`; `timer_mode` ∈ `PROGRESSIVE`/`POMODORO`;
+  `status` ∈ `ACTIVE`/`PAUSED`/`COMPLETED`/`CANCELLED`; `rating` 1–5 ou NULL;
+  `notes` default `''`; `pause_seconds` (tempo em pausa) default `0` — coluna
+  adicionada por `migrate_add_pause_seconds` em bancos antigos.
+- `weekly_goals.type` ∈ `WORK`/`STUDY`; `week_start` é `DATE`.
+- `settings` (chave-valor) com padrões inseridos via `INSERT OR IGNORE`:
+  `theme=system`, `language=en`, `timeFormat=24h`, `dateFormat=BR`,
+  `strictModeDefault=false`. `notificationsEnabled` não é semeada: o código
+  lê com padrão `true`.
 
-CREATE TABLE IF NOT EXISTS sessions (
-    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
-    type                     TEXT NOT NULL CHECK (type IN ('WORK', 'STUDY')),
-    project_id               INTEGER REFERENCES projects(id) ON DELETE SET NULL,
-    timer_mode               TEXT NOT NULL
-                             CHECK (timer_mode IN ('PROGRESSIVE',
-                                                   'POMODORO')),
-    status                   TEXT NOT NULL DEFAULT 'ACTIVE'
-                             CHECK (status IN ('ACTIVE', 'PAUSED',
-                                               'COMPLETED', 'CANCELLED')),
-    planned_duration_seconds INTEGER,
-    duration_seconds         INTEGER NOT NULL DEFAULT 0,
-    started_at               DATETIME NOT NULL,
-    finished_at              DATETIME,
-    rating                   INTEGER CHECK (rating BETWEEN 1 AND 5),
-    notes                    TEXT NOT NULL DEFAULT '',
-    created_at               DATETIME NOT NULL DEFAULT (datetime('now'))
-);
+**No Rust (validação no `_inner`, não no schema):**
 
-CREATE INDEX IF NOT EXISTS idx_sessions_type       ON sessions(type);
-CREATE INDEX IF NOT EXISTS idx_sessions_project    ON sessions(project_id);
-CREATE INDEX IF NOT EXISTS idx_sessions_started_at ON sessions(started_at);
-CREATE INDEX IF NOT EXISTS idx_sessions_status     ON sessions(status);
+- Sessão WORK exige projeto. Sessão STUDY exige ao menos uma tag.
 
-CREATE TABLE IF NOT EXISTS session_tags (
-    session_id  INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    tag_id      INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
-    PRIMARY KEY (session_id, tag_id)
-);
+**Computados (não salvos):** `currentHours`, `heatmap.intensity`, `streaks` e
+`distribution` são derivados por query em runtime.
 
-CREATE INDEX IF NOT EXISTS idx_session_tags_tag ON session_tags(tag_id);
+**Status da sessão:** `ACTIVE → PAUSED → ACTIVE → COMPLETED` ou
+`ACTIVE → CANCELLED`.
 
-CREATE TABLE IF NOT EXISTS weekly_goals (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    type         TEXT NOT NULL CHECK (type IN ('WORK', 'STUDY')),
-    label        TEXT NOT NULL,
-    target_hours INTEGER NOT NULL,
-    project_id   INTEGER REFERENCES projects(id) ON DELETE SET NULL,
-    tag_id       INTEGER REFERENCES tags(id) ON DELETE SET NULL,
-    week_start   DATE NOT NULL,
-    created_at   DATETIME NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE INDEX IF NOT EXISTS idx_weekly_goals_week ON weekly_goals(week_start);
-
-CREATE TABLE IF NOT EXISTS settings (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-
-INSERT OR IGNORE INTO settings (key, value) VALUES ('theme', 'system');
-INSERT OR IGNORE INTO settings (key, value) VALUES ('language', 'en');
-INSERT OR IGNORE INTO settings (key, value) VALUES ('timeFormat', '24h');
-INSERT OR IGNORE INTO settings (key, value) VALUES ('dateFormat', 'BR');
-INSERT OR IGNORE INTO settings (key, value) VALUES ('strictModeDefault', 'false');
-```
-
-## 3. Campos Computados & Lifecycle de Sessão
-
-- **Não salvos no DB:** `currentHours`, `heatmap.intensity`, `streaks` e
-  `distribution` são derivados via queries em runtime.
-- **Sessões status:** `ACTIVE → PAUSED → ACTIVE → COMPLETED` ou
-  `ACTIVE → CANCELLED`.
-
-## 4. Mapeamento TypeScript ↔ SQLite
+## 3. Mapeamento TypeScript ↔ SQLite
 
 | TS | SQLite | Notas |
 | :--- | :--- | :--- |
@@ -114,20 +66,51 @@ INSERT OR IGNORE INTO settings (key, value) VALUES ('strictModeDefault', 'false'
 archived: row.get::<_, i64>(3)? != 0,
 ```
 
-## 5. Regras de Migrations & PRAGMAs
+## 4. Migrations
 
-- **Idempotência:** Migrations sem versionamento, seguras para rodar em toda
-  inicialização. Use `CREATE TABLE IF NOT EXISTS` e `INSERT OR IGNORE`.
-- **Alterações:** Use `ALTER TABLE ... ADD COLUMN` tratando erro caso a coluna
-  já exista.
-- **PRAGMAs** (ativos em cada conexão):
+**Onde rodam:** `DbPool::open` (`database/connection.rs`) aplica os PRAGMAs e
+`CREATE_TABLES`; `init_db` (`database/mod.rs`) roda as migrações de dados
+depois disso. Não há tabela de versão: toda migração precisa ser
+**idempotente** (segura para rodar em toda inicialização).
+
+| Mudança | Como fazer |
+| :--- | :--- |
+| Tabela ou índice novo | `CREATE ... IF NOT EXISTS` dentro de `CREATE_TABLES` |
+| Coluna nova | Função própria com `ALTER TABLE ... ADD COLUMN`, checando antes com `PRAGMA table_info(<tabela>)` (ou tratando `duplicate column name`). Atualize também `CREATE_TABLES` |
+| Mudar CHECK, constraint ou tipo | SQLite não altera constraint: **recrie a tabela** (ver abaixo) |
+| Valor padrão em `settings` | `INSERT OR IGNORE` em `CREATE_TABLES` |
+
+**Recriação de tabela** — modelo: `migrate_regressive_to_pomodoro`
+(`migrations.rs`):
+
+1. Detecte se precisa migrar lendo `sqlite_master.sql` da tabela; se não
+   precisar, retorne `Ok(())`.
+2. `PRAGMA foreign_keys = OFF;` **antes** do `BEGIN` (dentro de transação é
+   ignorado).
+3. `BEGIN;` → `CREATE TABLE <tabela>_migrated (...)` com o schema novo →
+   `INSERT INTO ... SELECT` convertendo os valores → `DROP TABLE <tabela>` →
+   `ALTER TABLE <tabela>_migrated RENAME TO <tabela>` → recrie os índices →
+   `COMMIT;` → `PRAGMA foreign_keys = ON;`.
+4. Atualize `CREATE_TABLES` para que bancos novos já nasçam no schema novo.
+5. Chame a função em `init_db`, depois de `CREATE_TABLES`.
+
+**Toda migração nova:** idempotente, chamada em `init_db`, com teste (rodar
+duas vezes num banco in-memory). Quebra de compatibilidade no schema = versão
+`MAJOR`.
+
+**Banco legado:** `migrate_legacy_db` (`database/mod.rs`) copia o
+`flowstate.db` do identifier antigo `com.flowstate.desktop` para o
+`flowledger.db` na primeira execução, mantendo o original como backup. Não
+remova.
+
+**PRAGMAs** (ativos em cada conexão):
 
 ```sql
 PRAGMA journal_mode = WAL;    -- Leituras não bloqueiam escritas
 PRAGMA foreign_keys = ON;     -- Enforça integridade referencial
 ```
 
-## 6. Exportação, Importação e Wipe
+## 5. Exportação, Importação e Wipe
 
 - **Export (`export_data_vault`):** Executa `PRAGMA wal_checkpoint(TRUNCATE)`
   para flush do WAL e copia o arquivo `.db`.

@@ -1,93 +1,86 @@
+---
+description: "Arquitetura do frontend do FlowLedger (Next.js static export, services e invokeTauri, mocks só no navegador, useAsync, estados obrigatórios, shell, datas, formatação e feedback). Use ao criar ou alterar código em app/, components/, hooks/, services/, providers/ ou lib/."
+---
+
 # Frontend Rules (Next.js SSG + React + Tailwind v4)
 
-Diretrizes arquiteturais e visuais para a interface do FlowLedger.
+Arquitetura, dados e comportamento da interface do FlowLedger. Regras visuais
+(cores, tokens, tipografia, motion, acessibilidade, checklist de PR) ficam em
+`/design` — não repita aqui.
 
-## 1. Regras Arquiteturais & Service Layer
+## 1. Regras Arquiteturais
 
-- **`"use client"`:** Obrigatório em todas as páginas/componentes (no SSR/SSG
-  desktop). Next.js com `output: 'export'`.
-- **Imagens:** Use `<img />` nativo ou `<Image unoptimized />`.
-- **Composição:** Siga padrão shadcn (composição > props monolíticas).
-- **Isolamento de API:** A UI nunca chama `invoke()` direto. Use a camada
-  `services/*.ts` que encapsula `invokeTauri()`.
-- **Dev Mode Fallback:** Em dev (browser), `invokeTauri` retorna `null` e os
-  serviços usam mocks de `mocks/`.
+- **`"use client"`** em todas as páginas e componentes. Next.js com
+  `output: 'export'`: nada de SSR, Server Components, route handlers, nem
+  `<Suspense>` para buscar dados.
+- **Imagens:** `<img />` nativo ou `<Image unoptimized />`.
+- **Composição:** padrão shadcn (composição > props monolíticas). Reuse os
+  primitivos de `components/ui/` antes de criar novos.
+- **Arquivos novos em kebab-case** (`use-foo.ts`, `foo-bar.tsx`,
+  `services/foo.ts`) e services exportando funções. `useGoals.ts`,
+  `goalsService.ts`, `statsService.ts` etc. são legado: siga o padrão do
+  arquivo ao editá-lo, mas não renomeie sem pedir.
 
-Exemplo de Service:
+## 2. Service Layer & Mocks
+
+Fluxo: componente → hook → `services/*.ts` → `invokeTauri<T>()` → command
+Rust. A UI nunca chama `invoke()` direto.
+
+**Mock só no navegador.** Fora do Tauri (`npm run dev`, GitHub Pages) o
+service usa `mocks/` com delay simulado. No desktop o mock nunca é usado: se o
+command devolver `Err`, a Promise rejeita e o erro chega à UI. Falha no
+desktop jamais pode parecer sucesso.
+
+Padrão para services (decida pelo ambiente **antes** de chamar, para que
+commands sem retorno não fiquem ambíguos):
 
 ```ts
+import { invokeTauri, isTauri } from "@/services/tauri";
+
 export async function getProjects(): Promise<Project[]> {
-  const result = await invokeTauri<Project[]>('get_projects');
-  return result ?? mockProjects;
+  if (!isTauri()) {
+    // Navegador: mock com delay simulado
+    await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+    return mockProjects.filter((p) => !p.archived);
+  }
+  // Desktop: um Err do Rust rejeita a Promise
+  return invokeTauri<Project[]>("get_projects");
 }
 ```
 
-## 2. Design Visual & Cores (Zero Hardcode)
+Na UI:
 
-- **Profundidade:** Evite sombras pesadas. Use bordas emissivas inset
-  (`box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.05)`) e `backdrop-blur-md`
-  para modais.
-- **Geometria:** Use estritamente a escala de `--radius` do `globals.css`.
-- **Cores Semânticas:** Use apenas classes atreladas a variáveis CSS
-  (`bg-background`, `text-muted-foreground`, `border-border`).
-- **Contraste:** Sem `#ffffff` puro para textos longos (evitar fadiga visual).
+- **Leitura:** `useAsync` captura a rejeição em `error`; renderize o estado de
+  erro (nunca uma lista vazia como se não houvesse dados).
+- **Mutação:** `try/catch` → `toast.error(t("..."))` com título traduzido; a
+  mensagem do Rust (em inglês) pode ir como descrição. Sucesso →
+  `toast.success(t("..."))`.
 
-### Uso de Tokens
+> `invokeTauri` rejeita com `BackendError` quando o command devolve `Err`
+> (ou fora do Tauri); por isso cada service decide com `isTauri()` antes.
 
-- **base** (`--work`, `--study`): bordas, ícones, dots indicadores.
-- **solid** (`--success-solid`): botões com texto branco (garantia AA).
-- **muted** (`--work-muted` + `--work-muted-foreground`): chips/badges
-  passivos (parear ambos).
+## 3. Estados Obrigatórios & `useAsync`
 
-## 3. Animações (Framer Motion)
-
-- **Feedback Tátil:** Elementos clicáveis usam `<Button>` (wrapper de
-  `motion.button` com `whileTap={{ scale: 0.97 }}`, sem scale no hover).
-- **Presets:** importe de `lib/motion.ts` (`spring`, `duration`, `fadeUp`,
-  `stagger`, `popover`).
-- **Timer Sem Oscilação:** Use `tabular-nums`. Isole dígitos em contêineres com
-  `<AnimatePresence mode="popLayout">` para evitar layout shifts.
-- **Transições:** Use `layoutId` para alternar estados visuais suavemente.
-- **Cascata:** Stagger transitions para listas com delay e stagger.
-- **Acessibilidade:** Desabilite stagger e scale hover se
-  `prefers-reduced-motion` estiver ativo.
-
-```tsx
-<AnimatePresence mode="popLayout">
-  <motion.span key={digit} className="font-mono tabular-nums">
-    {digit}
-  </motion.span>
-</AnimatePresence>
-```
-
-## 4. Responsividade & Responsabilidade da UI
-
-- **Grid/Flex Fluido:** Nunca use `min-w` fixo nos cards. Use `min-w-0 flex-1`.
-- **Tiling (Layout Adaptativo):** Listas viram carrosséis com
-  `flex overflow-x-auto snap-x` em telas muito estreitas.
-- **Shell:** `AppShell` vive no layout raiz (não remonta). Sidebar visível
-  em `>= md`, recolhível (Ctrl+B); abaixo disso vira gaveta (`TopNav`).
-  Páginas renderizam `<AppLayout title subtitle actions>`; para ocupar a
-  altura toda em desktop use `lg:h-full` no root da página.
-- **Estados Obrigatórios:** Trate `isLoading` (Skeletons com `shimmer`),
-  vazio (`EmptyState`) e erro (toast / `FormError`). Nunca deixe a tela vazia.
-- **`useAsync`:** stale-while-revalidate — `isLoading` só no primeiro load,
+- Trate sempre: **loading** (Skeleton com `shimmer`), **vazio**
+  (`EmptyState`) e **erro** (toast / `FormError`). Nunca deixe a tela vazia.
+- **`useAsync`** é stale-while-revalidate: `isLoading` só no primeiro load;
   `refetch` não pisca skeleton (`isRefreshing` separado). Mutações não devem
   ligar o loading global da lista.
+
+## 4. Shell & Layout
+
+- **`AppShell`** vive no layout raiz (não remonta entre rotas): titlebar
+  própria (`decorations: false`), sidebar em `>= md` recolhível com
+  Ctrl/Cmd+B (estado em `localStorage`) e outlet animado. Abaixo de `md` a
+  sidebar vira gaveta (`TopNav`) — na prática só no preview web, porque a
+  janela desktop tem mínimo de 960×600.
+- **Páginas** renderizam `<AppLayout title subtitle actions>`. Para ocupar a
+  altura toda em desktop use `lg:h-full` no root da página.
+- **Grid/flex fluido:** nunca `min-w` fixo em cards; use `min-w-0 flex-1`.
 - **Containers com scroll + itens recolhíveis:** wrappers `overflow-hidden`
   animados precisam de `shrink-0` (senão o flexbox os encolhe a zero).
 
-## 5. Tipografia & Acessibilidade
-
-- **Fontes:** Geist Sans (UI) + Geist Mono (números, caminhos, IDs).
-- **Escala & Tracking:** `tracking-tight` em H1/H2. `text-sm` como padrão.
-- **Foco:** `focus-visible:ring-2 focus-visible:ring-ring` em interativos.
-- **Hit Targets:** Mínimo 40x40px. Use `aria-label` em botões apenas com
-  ícones.
-- **Status:** Transmitidos por cor + ícone + texto (nunca apenas cor).
-- **Teclado:** `Tab` em ordem visual; `Esc` fecha modais e palettes.
-
-## 6. Formatação, datas & feedback
+## 5. Formatação, Datas & Feedback
 
 - **Formatação:** `useFormatters()` (locale do i18n + 12h/24h) e
   `lib/format.ts` (`formatDuration`, `formatHours`, `formatRelativeDate`...).
@@ -98,5 +91,6 @@ export async function getProjects(): Promise<Project[]> {
 - **"Agora":** `useNow()` (relógio compartilhado), nunca `Date.now()` no render.
 - **Feedback:** `useToast()` para sucesso/erro de ações; `ConfirmDialog` para
   qualquer exclusão. Proibido `alert()`.
-- **Plurais:** sufixos `_one`/`_other` do i18next com `count`. Proibido
-  montar texto com `.replace()` sobre traduções.
+- **i18n:** zero string fixa; `t("chave")` com textos em `locales/en.ts` e
+  `locales/pt-BR.ts`. Plurais com sufixos `_one`/`_other` do i18next e
+  `count`. Proibido montar texto com `.replace()` sobre traduções.
