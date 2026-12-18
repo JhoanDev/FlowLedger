@@ -350,8 +350,8 @@ const en = {
 
   // ─── Command Palette ─────────────────────────────────────────
   commandPalette: {
-    placeholder: "Search commands and pages...",
-    noResults: "No commands found.",
+    placeholder: "Search commands, projects, tags or a date...",
+    noResults: "Nothing found.",
     navigation: "Navigation",
     actions: "Quick Actions",
     startWork: "Start Work Session",
@@ -364,6 +364,14 @@ const en = {
     close: "Close",
     toggle: "Toggle",
     logPast: "Log Past Session",
+    openInLogbook: "Open in logbook",
+    openProject: "Open project",
+    openTag: "Open tag",
+    startSessionIn: "Start session",
+    dates: "Dates",
+    projects: "Projects",
+    tags: "Tags",
+    loadFailed: "Couldn't load projects and tags.",
   },
   // ─── Toasts ──────────────────────────────────────────────────
   toast: {

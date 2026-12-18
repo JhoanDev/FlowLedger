@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Command,
   Flame,
+  CalendarDays,
   Folder,
   GraduationCap,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
   Search,
   Settings,
   Sun,
+  Tag as TagIcon,
   Target,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -27,12 +29,25 @@ import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
+import { useAsync } from "@/hooks/use-async";
+import { useFormatters } from "@/hooks/use-formatters";
+import { getProjects } from "@/services/projects";
+import { getTags } from "@/services/tags";
+import { formatLongDate, parseLocalDate } from "@/lib/format";
+import { parsePaletteDate } from "@/lib/palette-date";
 import type { SessionPreset } from "@/lib/navigation-intent";
+
+type CommandGroup = "navigation" | "actions" | "projects" | "tags" | "dates";
+
+/** Max projects / tags listed for one query. */
+const MAX_ENTITY_MATCHES = 4;
 
 interface CommandItem {
   id: string;
-  group: "navigation" | "actions";
+  group: CommandGroup;
   label: string;
+  /** Muted text on the right (what Enter does). */
+  hint?: string;
   icon: React.ElementType;
   action: () => void;
 }
@@ -82,6 +97,15 @@ export function CommandPalette() {
     };
   }, [isOpen]);
 
+  const { locale } = useFormatters();
+
+  // Projects and tags are fetched each time the palette opens.
+  const entities = useAsync(async () => {
+    if (!isOpen) return null;
+    const [projects, tags] = await Promise.all([getProjects(), getTags()]);
+    return { projects, tags };
+  }, [isOpen]);
+
   const navigate = useAppNavigate();
   const go = React.useCallback(
     (href: string) => {
@@ -123,14 +147,101 @@ export function CommandPalette() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, go, navigate, updateSetting, close, toast, settings?.theme]);
 
+  const dateFormat = settings?.dateFormat ?? "BR";
+
+  // Typed text that is not a command: dates, projects and tags.
+  const searchItems: CommandItem[] = React.useMemo(() => {
+    const q = normalize(query.trim());
+    if (!q) return [];
+    const items: CommandItem[] = [];
+
+    const isoDate = parsePaletteDate(query, new Date(), dateFormat);
+    if (isoDate) {
+      items.push({
+        id: `date-${isoDate}`,
+        group: "dates",
+        label: formatLongDate(parseLocalDate(isoDate), locale),
+        hint: t("commandPalette.openInLogbook"),
+        icon: CalendarDays,
+        action: () => {
+          close();
+          navigate({ to: "/logbook", date: isoDate });
+        },
+      });
+    }
+
+    const data = entities.data;
+    if (data) {
+      data.projects
+        .filter((p) => normalize(p.name).includes(q))
+        .slice(0, MAX_ENTITY_MATCHES)
+        .forEach((p) => {
+          items.push({
+            id: `project-${p.id}`,
+            group: "projects",
+            label: p.name,
+            hint: t("commandPalette.openProject"),
+            icon: Folder,
+            action: () => {
+              close();
+              navigate({ to: "/projects", tab: "PROJECTS", projectId: p.id });
+            },
+          });
+          items.push({
+            id: `project-start-${p.id}`,
+            group: "projects",
+            label: p.name,
+            hint: t("commandPalette.startSessionIn"),
+            icon: Play,
+            action: () => {
+              close();
+              navigate({ to: "/session", panel: "config", type: "WORK", projectId: p.id });
+            },
+          });
+        });
+      data.tags
+        .filter((tag) => normalize(tag.name).includes(q))
+        .slice(0, MAX_ENTITY_MATCHES)
+        .forEach((tag) => {
+          items.push({
+            id: `tag-${tag.id}`,
+            group: "tags",
+            label: tag.name,
+            hint: t("commandPalette.openTag"),
+            icon: TagIcon,
+            action: () => {
+              close();
+              navigate({ to: "/projects", tab: "TAGS", tagId: tag.id });
+            },
+          });
+          items.push({
+            id: `tag-start-${tag.id}`,
+            group: "tags",
+            label: tag.name,
+            hint: t("commandPalette.startSessionIn"),
+            icon: Play,
+            action: () => {
+              close();
+              navigate({ to: "/session", panel: "config", type: "STUDY", tagIds: [tag.id] });
+            },
+          });
+        });
+    }
+    return items;
+  }, [query, dateFormat, locale, entities.data, t, close, navigate]);
+
   const filtered = React.useMemo(() => {
     const q = normalize(query.trim());
-    return q ? commands.filter((c) => normalize(c.label).includes(q)) : commands;
-  }, [commands, query]);
+    const matchingCommands = q ? commands.filter((c) => normalize(c.label).includes(q)) : commands;
+    return [...matchingCommands, ...searchItems];
+  }, [commands, searchItems, query]);
 
   const navItems = filtered.filter((c) => c.group === "navigation");
   const actionItems = filtered.filter((c) => c.group === "actions");
-  const flat = [...navItems, ...actionItems];
+  const dateItems = filtered.filter((c) => c.group === "dates");
+  const projectItems = filtered.filter((c) => c.group === "projects");
+  const tagItems = filtered.filter((c) => c.group === "tags");
+  const flat = [...dateItems, ...navItems, ...actionItems, ...projectItems, ...tagItems];
   const safeIdx = flat.length ? Math.min(activeIdx, flat.length - 1) : 0;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -187,6 +298,7 @@ export function CommandPalette() {
                 <Icon className="h-3.5 w-3.5" />
               </span>
               <span className="min-w-0 flex-1 truncate">{highlight(item.label, query)}</span>
+              {item.hint && <span className="shrink-0 text-xs text-muted-foreground">{item.hint}</span>}
               {active && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
             </div>
           );
@@ -251,9 +363,17 @@ export function CommandPalette() {
                   </div>
                 ) : (
                   <>
-                    {renderGroup(navItems, t("commandPalette.navigation"), 0)}
-                    {renderGroup(actionItems, t("commandPalette.actions"), navItems.length)}
+                    {renderGroup(dateItems, t("commandPalette.dates"), 0)}
+                    {renderGroup(navItems, t("commandPalette.navigation"), dateItems.length)}
+                    {renderGroup(actionItems, t("commandPalette.actions"), dateItems.length + navItems.length)}
+                    {renderGroup(projectItems, t("commandPalette.projects"), dateItems.length + navItems.length + actionItems.length)}
+                    {renderGroup(tagItems, t("commandPalette.tags"), dateItems.length + navItems.length + actionItems.length + projectItems.length)}
                   </>
+                )}
+                {entities.error && query.trim() && (
+                  <p role="alert" className="px-2.5 py-2 text-xs text-destructive">
+                    {t("commandPalette.loadFailed")}
+                  </p>
                 )}
               </div>
 

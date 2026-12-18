@@ -350,8 +350,8 @@ const ptBR = {
 
   // ─── Command Palette ─────────────────────────────────────────
   commandPalette: {
-    placeholder: "Buscar comandos e páginas...",
-    noResults: "Nenhum comando encontrado.",
+    placeholder: "Buscar comandos, projetos, tags ou uma data...",
+    noResults: "Nada encontrado.",
     navigation: "Navegação",
     actions: "Ações Rápidas",
     startWork: "Iniciar Sessão de Trabalho",
@@ -364,6 +364,14 @@ const ptBR = {
     close: "Fechar",
     toggle: "Abrir/fechar",
     logPast: "Registrar Sessão Passada",
+    openInLogbook: "Abrir no diário",
+    openProject: "Abrir projeto",
+    openTag: "Abrir tag",
+    startSessionIn: "Iniciar sessão",
+    dates: "Datas",
+    projects: "Projetos",
+    tags: "Tags",
+    loadFailed: "Não foi possível carregar projetos e tags.",
   },
   // ─── Toasts ──────────────────────────────────────────────────
   toast: {
