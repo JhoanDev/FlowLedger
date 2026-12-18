@@ -6,11 +6,13 @@ const SIMULATED_DELAY = 300;
 
 let nextId = Math.max(...mockProjects.map((p) => p.id)) + 1;
 
-export async function getProjects(): Promise<Project[]> {
-  if (isTauri()) return invokeTauri<Project[]>("get_projects");
+/** Active projects; with `includeArchived`, archived ones come last. */
+export async function getProjects(includeArchived = false): Promise<Project[]> {
+  if (isTauri()) return invokeTauri<Project[]>("get_projects", { includeArchived });
 
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
-  return mockProjects.filter((p) => !p.archived);
+  const list = includeArchived ? [...mockProjects] : mockProjects.filter((p) => !p.archived);
+  return list.sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));
 }
 
 export async function createProject(
@@ -59,4 +61,12 @@ export async function archiveProject(id: number): Promise<void> {
   await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
   const project = mockProjects.find((p) => p.id === id);
   if (project) project.archived = true;
+}
+
+export async function unarchiveProject(id: number): Promise<void> {
+  if (isTauri()) return invokeTauri<void>("unarchive_project", { id });
+
+  await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+  const project = mockProjects.find((p) => p.id === id);
+  if (project) project.archived = false;
 }

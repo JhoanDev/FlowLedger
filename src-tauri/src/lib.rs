@@ -30,6 +30,7 @@ pub fn run() {
             commands::projects::update_project,
             commands::projects::delete_project,
             commands::projects::archive_project,
+            commands::projects::unarchive_project,
             // Tags
             commands::tags::get_tags,
             commands::tags::create_tag,

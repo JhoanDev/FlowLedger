@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { duration } from "@/lib/motion";
 import { useAsync } from "@/hooks/use-async";
 import { useToast } from "@/providers/toast-provider";
-import { getProjects, createProject, updateProject, deleteProject } from "@/services/projects";
+import { getProjects, createProject, updateProject, deleteProject, archiveProject, unarchiveProject } from "@/services/projects";
 import { getTags, createTag, updateTag, deleteTag } from "@/services/tags";
 import type { Project, Tag } from "@/types";
 import { useIntent } from "@/lib/navigation-intent";
@@ -23,7 +23,8 @@ type Tab = "PROJECTS" | "TAGS";
 export default function ProjectsPage() {
   const { t } = useTranslation();
   const toast = useToast();
-  const projectsQuery = useAsync(getProjects);
+  const [showArchived, setShowArchived] = React.useState(false);
+  const projectsQuery = useAsync(() => getProjects(showArchived), [showArchived]);
   const tagsQuery = useAsync(getTags);
 
   const [projects, setProjects] = React.useState<Project[]>([]);
@@ -68,6 +69,37 @@ export default function ProjectsPage() {
       toast.error(t("projects.deleteFailed"), t("toast.tryAgain"));
       throw err;
     }
+  };
+
+  const setProjectArchived = async (id: number, archived: boolean) => {
+    try {
+      await (archived ? archiveProject(id) : unarchiveProject(id));
+    } catch (err) {
+      toast.error(t("projects.archiveFailed"), err instanceof Error ? err.message : t("toast.tryAgain"));
+      throw err;
+    }
+    setProjects((prev) =>
+      !showArchived && archived
+        ? prev.filter((p) => p.id !== id)
+        : prev
+            .map((p) => (p.id === id ? { ...p, archived } : p))
+            .sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name))
+    );
+    if (archived && !showArchived) setSelectedProjectId((cur) => (cur === id ? null : cur));
+  };
+
+  const handleArchiveProject = async (id: number) => {
+    await setProjectArchived(id, true);
+    toast({
+      title: t("projects.projectArchived"),
+      variant: "success",
+      action: { label: t("toast.undo"), onClick: () => setProjectArchived(id, false).then(() => projectsQuery.refetch(), () => {}) },
+    });
+  };
+
+  const handleUnarchiveProject = async (id: number) => {
+    await setProjectArchived(id, false);
+    toast.success(t("projects.projectRestored"));
   };
 
   const handleAddTag = async (name: string, color: string) => {
@@ -148,6 +180,10 @@ export default function ProjectsPage() {
                   onAdd={handleAddProject}
                   onEdit={handleEditProject}
                   onRemove={handleRemoveProject}
+                  onArchive={handleArchiveProject}
+                  onUnarchive={handleUnarchiveProject}
+                  showArchived={showArchived}
+                  onShowArchivedChange={setShowArchived}
                   selectedId={selectedProjectId}
                   onSelect={setSelectedProjectId}
                 />

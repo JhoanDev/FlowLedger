@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertCircle, Check, FolderGit2, Pencil, Plus, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { AlertCircle, Archive, ArchiveRestore, Check, FolderGit2, Pencil, Plus, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/error-state";
@@ -17,6 +18,7 @@ export interface ListItem {
   id: number;
   name: string;
   color: string;
+  archived?: boolean;
 }
 
 type Kind = "project" | "tag";
@@ -33,6 +35,11 @@ interface ListManagerProps {
   onRemove: (id: number) => Promise<void>;
   selectedId?: number | null;
   onSelect?: (id: number | null) => void;
+  /** Projects only: archive / restore and the "show archived" filter. */
+  onArchive?: (id: number) => Promise<void>;
+  onUnarchive?: (id: number) => Promise<void>;
+  showArchived?: boolean;
+  onShowArchivedChange?: (show: boolean) => void;
 }
 
 function errorMessage(err: unknown, nameTaken: string) {
@@ -111,7 +118,22 @@ function RowEditor({
 
 /* ─── Main component ────────────────────────────────────────────── */
 
-export function ListManager({ kind, items, isLoading, error, onRetry, onAdd, onEdit, onRemove, selectedId, onSelect }: ListManagerProps) {
+export function ListManager({
+  kind,
+  items,
+  isLoading,
+  error,
+  onRetry,
+  onAdd,
+  onEdit,
+  onRemove,
+  selectedId,
+  onSelect,
+  onArchive,
+  onUnarchive,
+  showArchived = false,
+  onShowArchivedChange,
+}: ListManagerProps) {
   const { t } = useTranslation();
   const [name, setName] = React.useState("");
   const [editingId, setEditingId] = React.useState<number | null>(null);
@@ -155,6 +177,12 @@ export function ListManager({ kind, items, isLoading, error, onRetry, onAdd, onE
     if (data.color !== item.color) changes.color = data.color;
     if (Object.keys(changes).length > 0) await onEdit(item.id, changes);
     setEditingId(null);
+  };
+
+  const showArchivedId = React.useId();
+  // Failures are reported by the page (toast); the row just stays as it was.
+  const runArchive = (fn: () => Promise<void>) => {
+    fn().catch((err) => console.error(err));
   };
 
   const actionBtn =
@@ -201,6 +229,20 @@ export function ListManager({ kind, items, isLoading, error, onRetry, onAdd, onE
           )}
         </AnimatePresence>
       </form>
+
+      {onShowArchivedChange && (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-2 xl:px-5">
+          <label htmlFor={showArchivedId} className="text-xs font-medium text-muted-foreground">
+            {t("projects.showArchived")}
+          </label>
+          <Switch
+            id={showArchivedId}
+            checked={showArchived}
+            onCheckedChange={onShowArchivedChange}
+            aria-label={t("projects.showArchived")}
+          />
+        </div>
+      )}
 
       {/* List */}
       <div className="min-h-0 flex-1 border-t border-border px-2 py-2 md:overflow-y-auto xl:px-3">
@@ -250,7 +292,20 @@ export function ListManager({ kind, items, isLoading, error, onRetry, onAdd, onE
                           className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
-                          <span className={cn("truncate", selected ? "font-medium text-foreground" : "text-foreground/90")}>{item.name}</span>
+                          <span
+                            className={cn(
+                              "truncate",
+                              selected ? "font-medium text-foreground" : "text-foreground/90",
+                              item.archived && "text-muted-foreground"
+                            )}
+                          >
+                            {item.name}
+                          </span>
+                          {item.archived && (
+                            <span className="shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              {t("projects.archived")}
+                            </span>
+                          )}
                         </button>
                         <div
                           className={cn(
@@ -258,6 +313,29 @@ export function ListManager({ kind, items, isLoading, error, onRetry, onAdd, onE
                             selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
                           )}
                         >
+                          {item.archived
+                            ? onUnarchive && (
+                                <button
+                                  type="button"
+                                  onClick={() => runArchive(() => onUnarchive(item.id))}
+                                  aria-label={`${t("projects.unarchive")}: ${item.name}`}
+                                  title={t("projects.unarchive")}
+                                  className={cn(actionBtn, "hover:bg-background/60 hover:text-foreground")}
+                                >
+                                  <ArchiveRestore className="h-3.5 w-3.5" />
+                                </button>
+                              )
+                            : onArchive && (
+                                <button
+                                  type="button"
+                                  onClick={() => runArchive(() => onArchive(item.id))}
+                                  aria-label={`${t("projects.archive")}: ${item.name}`}
+                                  title={t("projects.archive")}
+                                  className={cn(actionBtn, "hover:bg-background/60 hover:text-foreground")}
+                                >
+                                  <Archive className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                           <button
                             type="button"
                             onClick={() => setEditingId(item.id)}

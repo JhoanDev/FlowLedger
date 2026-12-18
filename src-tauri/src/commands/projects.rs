@@ -14,18 +14,18 @@ fn row_to_project(row: &rusqlite::Row) -> rusqlite::Result<Project> {
     })
 }
 
-fn get_projects_inner(conn: &Connection) -> Result<Vec<Project>, String> {
+fn get_projects_inner(conn: &Connection, include_archived: bool) -> Result<Vec<Project>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT id, name, color, archived, created_at
              FROM projects
-             WHERE archived = 0
-             ORDER BY name ASC",
+             WHERE (?1 = 1 OR archived = 0)
+             ORDER BY archived ASC, name ASC",
         )
         .map_err(|e| format!("Query error: {}", e))?;
 
     let rows = stmt
-        .query_map([], row_to_project)
+        .query_map(rusqlite::params![include_archived as i64], row_to_project)
         .map_err(|e| format!("Query error: {}", e))?;
 
     let mut projects = Vec::new();
@@ -90,11 +90,11 @@ fn delete_project_inner(conn: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn archive_project_inner(conn: &Connection, id: i64) -> Result<(), String> {
+fn set_archived_inner(conn: &Connection, id: i64, archived: bool) -> Result<(), String> {
     let affected = conn
         .execute(
-            "UPDATE projects SET archived = 1 WHERE id = ?1",
-            rusqlite::params![id],
+            "UPDATE projects SET archived = ?1 WHERE id = ?2",
+            rusqlite::params![archived as i64, id],
         )
         .map_err(|e| format!("Update error: {}", e))?;
 
@@ -104,12 +104,23 @@ fn archive_project_inner(conn: &Connection, id: i64) -> Result<(), String> {
     Ok(())
 }
 
+fn archive_project_inner(conn: &Connection, id: i64) -> Result<(), String> {
+    set_archived_inner(conn, id, true)
+}
+
+fn unarchive_project_inner(conn: &Connection, id: i64) -> Result<(), String> {
+    set_archived_inner(conn, id, false)
+}
+
 // ─── Tauri commands ──────────────────────────────────────────────
 
 #[tauri::command(async)]
-pub fn get_projects(db: State<'_, DbPool>) -> Result<Vec<Project>, String> {
+pub fn get_projects(
+    db: State<'_, DbPool>,
+    include_archived: Option<bool>,
+) -> Result<Vec<Project>, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-    get_projects_inner(&conn)
+    get_projects_inner(&conn, include_archived.unwrap_or(false))
 }
 
 #[tauri::command(async)]
@@ -144,6 +155,12 @@ pub fn delete_project(db: State<'_, DbPool>, id: i64) -> Result<(), String> {
 pub fn archive_project(db: State<'_, DbPool>, id: i64) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     archive_project_inner(&conn, id)
+}
+
+#[tauri::command(async)]
+pub fn unarchive_project(db: State<'_, DbPool>, id: i64) -> Result<(), String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    unarchive_project_inner(&conn, id)
 }
 
 // ─── Tests ───────────────────────────────────────────────────────
@@ -203,7 +220,7 @@ mod tests {
     fn tc_p01_a03_default_color_applied() {
         let conn = setup();
         let id = insert_project(&conn, "Mobile");
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         let p = projects.iter().find(|p| p.id == id).unwrap();
         assert_eq!(p.color, "#8b5cf6");
     }
@@ -212,7 +229,7 @@ mod tests {
     fn tc_p01_a04_custom_color_preserved() {
         let conn = setup();
         let id = insert_project_with_color(&conn, "Design", "#ff0000");
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         let p = projects.iter().find(|p| p.id == id).unwrap();
         assert_eq!(p.color, "#ff0000");
     }
@@ -391,9 +408,39 @@ mod tests {
         let id1 = insert_project(&conn, "Archived");
         insert_project(&conn, "Active");
         archive_project_inner(&conn, id1).unwrap();
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         assert_eq!(projects.len(), 1);
         assert_eq!(projects[0].name, "Active");
+    }
+
+    #[test]
+    fn tc_p03_b04_include_archived_lists_all_with_active_first() {
+        let conn = setup();
+        let archived = insert_project(&conn, "Alpha");
+        insert_project(&conn, "Zeta");
+        archive_project_inner(&conn, archived).unwrap();
+        let projects = get_projects_inner(&conn, true).unwrap();
+        assert_eq!(projects.len(), 2);
+        assert_eq!(projects[0].name, "Zeta");
+        assert!(!projects[0].archived);
+        assert!(projects[1].archived);
+    }
+
+    #[test]
+    fn tc_p03_b05_unarchive_restores_project() {
+        let conn = setup();
+        let id = insert_project(&conn, "Back");
+        archive_project_inner(&conn, id).unwrap();
+        unarchive_project_inner(&conn, id).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
+        assert_eq!(projects.len(), 1);
+        assert!(!projects[0].archived);
+    }
+
+    #[test]
+    fn tc_p03_b06_unarchive_nonexistent_returns_err() {
+        let conn = setup();
+        assert!(unarchive_project_inner(&conn, 9999).is_err());
     }
 
     #[test]
@@ -411,7 +458,7 @@ mod tests {
     #[test]
     fn tc_p04_01_empty_list_when_no_projects() {
         let conn = setup();
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         assert!(projects.is_empty());
     }
 
@@ -426,7 +473,7 @@ mod tests {
             rusqlite::params![id3],
         )
         .unwrap();
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         assert_eq!(projects.len(), 2);
     }
 
@@ -436,7 +483,7 @@ mod tests {
         insert_project(&conn, "Zebra");
         insert_project(&conn, "Alpha");
         insert_project(&conn, "Mango");
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         let names: Vec<&str> = projects.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, vec!["Alpha", "Mango", "Zebra"]);
     }
@@ -445,7 +492,7 @@ mod tests {
     fn tc_p04_04_all_fields_returned_correctly() {
         let conn = setup();
         let id = insert_project_with_color(&conn, "Design", "#ff5500");
-        let projects = get_projects_inner(&conn).unwrap();
+        let projects = get_projects_inner(&conn, false).unwrap();
         let p = projects.iter().find(|p| p.id == id).unwrap();
         assert!(p.id > 0);
         assert_eq!(p.name, "Design");
