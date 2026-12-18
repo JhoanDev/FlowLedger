@@ -374,7 +374,11 @@ const en = {
     palette: "Command palette",
     sidebar: "Collapse sidebar",
     pauseResume: "Pause / resume the timer",
+    globalPause: "Pause / resume from anywhere (global)",
     thisList: "Show this list",
+  },
+  tray: {
+    noSession: "No session is running.",
   },
   // ─── Native notifications ────────────────────────────────────
   notify: {

@@ -3,7 +3,7 @@ use tauri::{Manager, State};
 use crate::database::{DbPool, DB_FILE};
 use crate::models::AppSettings;
 
-fn read_setting(conn: &rusqlite::Connection, key: &str, default: &str) -> String {
+pub(crate) fn read_setting(conn: &rusqlite::Connection, key: &str, default: &str) -> String {
     conn.query_row(
         "SELECT value FROM settings WHERE key = ?1",
         rusqlite::params![key],

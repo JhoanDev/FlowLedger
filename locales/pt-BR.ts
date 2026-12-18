@@ -374,7 +374,11 @@ const ptBR = {
     palette: "Paleta de comandos",
     sidebar: "Recolher a barra lateral",
     pauseResume: "Pausar / retomar o timer",
+    globalPause: "Pausar / retomar de qualquer lugar (global)",
     thisList: "Mostrar esta lista",
+  },
+  tray: {
+    noSession: "Nenhuma sessão em andamento.",
   },
   // ─── Native notifications ────────────────────────────────────
   notify: {

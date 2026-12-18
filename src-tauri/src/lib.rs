@@ -2,23 +2,50 @@ mod commands;
 mod database;
 mod error;
 mod models;
+mod tray;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Pause/resume the running session without bringing the window forward.
+    let toggle_shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyP);
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(move |app, shortcut, event| {
+                    if shortcut == &toggle_shortcut && event.state() == ShortcutState::Pressed {
+                        let _ = app.emit(tray::TOGGLE_EVENT, ());
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(log::LevelFilter::Info)
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
             let db = database::init_db(app)
                 .map_err(|e| format!("Failed to initialize database: {}", e))?;
+            let language = db
+                .0
+                .lock()
+                .map(|conn| commands::settings::read_setting(&conn, "language", "en"))
+                .unwrap_or_else(|_| "en".to_string());
             app.manage(db);
+
+            // The tray and the shortcut are conveniences: failing must not stop the app.
+            if let Err(e) = tray::setup_tray(app.handle(), &language) {
+                log::warn!("Tray icon unavailable: {}", e);
+            }
+            if let Err(e) = app.global_shortcut().register(toggle_shortcut) {
+                log::warn!("Global shortcut unavailable: {}", e);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -71,6 +98,7 @@ pub fn run() {
             commands::stats::get_study_tag_ranking,
             commands::period_stats::get_period_stats,
             commands::export::export_sessions_csv,
+            tray::set_tray_tooltip,
             // Dashboard / Activities
             commands::dashboard::get_recent_activities,
             commands::dashboard::get_activities_by_date,

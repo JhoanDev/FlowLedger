@@ -67,6 +67,7 @@ export function KeyboardShortcuts() {
     { keys: ["Ctrl", "K"], label: t("shortcuts.palette") },
     { keys: ["Ctrl", "B"], label: t("shortcuts.sidebar") },
     { keys: ["Space"], label: t("shortcuts.pauseResume") },
+    { keys: ["Ctrl", "Alt", "P"], label: t("shortcuts.globalPause") },
     { keys: ["?"], label: t("shortcuts.thisList") },
   ];
 

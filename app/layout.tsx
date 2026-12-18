@@ -7,6 +7,7 @@ import { MotionProvider } from "@/providers/motion-provider";
 import { ToastProvider } from "@/providers/toast-provider";
 import { SessionProvider } from "@/providers/session-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { TrayBridge } from "@/components/layout/tray-bridge";
 import { GlobalLoader } from "@/components/layout/global-loader";
 import "./globals.css";
 
@@ -42,6 +43,7 @@ export default function RootLayout({
                 <SessionProvider>
                   <CommandPaletteProvider>
                     <GlobalLoader />
+                    <TrayBridge />
                     <AppShell>{children}</AppShell>
                   </CommandPaletteProvider>
                 </SessionProvider>
