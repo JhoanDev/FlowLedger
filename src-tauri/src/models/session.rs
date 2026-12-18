@@ -75,4 +75,6 @@ pub struct TodayStats {
     pub session_count: i64,
     pub total_seconds: i64,
     pub avg_seconds: i64,
+    pub work_seconds: i64,
+    pub study_seconds: i64,
 }

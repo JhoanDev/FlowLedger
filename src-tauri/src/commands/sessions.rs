@@ -377,30 +377,35 @@ pub fn save_manual_session(
     insert_manual_session_inner(&conn, &session, &tag_ids)
 }
 
+fn get_today_stats_inner(conn: &rusqlite::Connection) -> Result<TodayStats, String> {
+    conn.query_row(
+        "SELECT COUNT(*),
+                COALESCE(SUM(duration_seconds), 0),
+                COALESCE(SUM(CASE WHEN type = 'WORK' THEN duration_seconds ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN type = 'STUDY' THEN duration_seconds ELSE 0 END), 0)
+         FROM sessions
+         WHERE status = 'COMPLETED'
+           AND DATE(started_at, 'localtime') = DATE('now', 'localtime')",
+        [],
+        |row| {
+            let count: i64 = row.get(0)?;
+            let total: i64 = row.get(1)?;
+            Ok(TodayStats {
+                session_count: count,
+                total_seconds: total,
+                avg_seconds: if count > 0 { total / count } else { 0 },
+                work_seconds: row.get(2)?,
+                study_seconds: row.get(3)?,
+            })
+        },
+    )
+    .map_err(|e| format!("Query error: {}", e))
+}
+
 #[tauri::command(async)]
 pub fn get_today_stats(db: State<'_, DbPool>) -> Result<TodayStats, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-
-    let mut stmt = conn
-        .prepare(
-            "SELECT COUNT(*), COALESCE(SUM(duration_seconds), 0)
-             FROM sessions
-             WHERE status = 'COMPLETED'
-               AND DATE(started_at, 'localtime') = DATE('now', 'localtime')",
-        )
-        .map_err(|e| format!("Query error: {}", e))?;
-
-    stmt.query_row([], |row| {
-        let count: i64 = row.get(0)?;
-        let total: i64 = row.get(1)?;
-        let avg = if count > 0 { total / count } else { 0 };
-        Ok(TodayStats {
-            session_count: count,
-            total_seconds: total,
-            avg_seconds: avg,
-        })
-    })
-    .map_err(|e| format!("Query error: {}", e))
+    get_today_stats_inner(&conn)
 }
 
 #[tauri::command(async)]
@@ -1069,5 +1074,38 @@ mod tests {
         complete_session_inner(&conn, a.id, &review(60)).unwrap();
         cancel_session_inner(&conn, b.id).unwrap();
         assert!(get_open_session_inner(&conn).unwrap().is_none());
+    }
+
+    #[test]
+    fn tc_s_today01_splits_work_and_study_and_ignores_other_days() {
+        let conn = setup();
+        let insert = |kind: &str, status: &str, secs: i64, started: &str| {
+            conn.execute(
+                "INSERT INTO sessions (type, timer_mode, status, duration_seconds, started_at)
+                 VALUES (?1, 'PROGRESSIVE', ?2, ?3, ?4)",
+                rusqlite::params![kind, status, secs, started],
+            )
+            .unwrap();
+        };
+        let now = "strftime('%Y-%m-%dT%H:%M:%S','now')";
+        let started: String = conn.query_row(&format!("SELECT {}", now), [], |r| r.get(0)).unwrap();
+        insert("WORK", "COMPLETED", 3600, &started);
+        insert("STUDY", "COMPLETED", 1800, &started);
+        insert("WORK", "CANCELLED", 999, &started);
+        insert("WORK", "COMPLETED", 7200, "2000-01-01T10:00:00");
+
+        let stats = get_today_stats_inner(&conn).unwrap();
+
+        assert_eq!(stats.session_count, 2);
+        assert_eq!(stats.work_seconds, 3600);
+        assert_eq!(stats.study_seconds, 1800);
+        assert_eq!(stats.total_seconds, 5400);
+    }
+
+    #[test]
+    fn tc_s_today02_empty_day_is_all_zero() {
+        let conn = setup();
+        let stats = get_today_stats_inner(&conn).unwrap();
+        assert_eq!((stats.session_count, stats.total_seconds, stats.work_seconds, stats.study_seconds), (0, 0, 0, 0));
     }
 }

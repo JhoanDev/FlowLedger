@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useCommandPalette } from "@/hooks/use-command-palette";
 import { Tooltip } from "@/components/ui/tooltip";
+import { TodaySummary } from "@/components/layout/today-summary";
 import { SessionMiniTimer } from "@/components/layout/session-mini-timer";
 import { duration, ease, spring } from "@/lib/motion";
 
@@ -209,6 +210,7 @@ export function Sidebar({
 
       {/* Footer */}
       <div className="space-y-0.5 border-t border-border/60 p-3">
+        <TodaySummary collapsed={isCollapsed} />
         <NavLink
           href="/settings"
           icon={Settings}

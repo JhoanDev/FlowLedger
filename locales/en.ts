@@ -430,6 +430,7 @@ const en = {
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
     openMenu: "Open menu",
+    today: "Today",
     openSession: "Open session",
     sessionReview: "Awaiting review",
   },

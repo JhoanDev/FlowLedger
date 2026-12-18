@@ -19,6 +19,7 @@ import { duration, ease } from "@/lib/motion";
 import { formatDuration, toLocalISODate } from "@/lib/format";
 import { useAsync } from "@/hooks/use-async";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
+import { emitSessionsChanged } from "@/lib/sessions-events";
 import { useToast } from "@/providers/toast-provider";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
@@ -144,6 +145,7 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
         variant: "success",
         action: { label: t("toast.viewInLogbook"), onClick: () => navigateTo({ to: "/logbook", date }) },
       });
+      emitSessionsChanged();
       onSaved?.();
     } catch (err) {
       console.error("Failed to save manual session:", err);

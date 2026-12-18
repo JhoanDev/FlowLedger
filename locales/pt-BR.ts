@@ -430,6 +430,7 @@ const ptBR = {
     collapseSidebar: "Recolher barra lateral",
     expandSidebar: "Expandir barra lateral",
     openMenu: "Abrir menu",
+    today: "Hoje",
     openSession: "Abrir sessão",
     sessionReview: "Aguardando revisão",
   },

@@ -115,7 +115,11 @@ export async function getTodayStats(): Promise<TodayStats> {
     (s) => s.status === "COMPLETED" && s.startedAt.split("T")[0] === today
   );
   const totalSeconds = todaySessions.reduce((sum, s) => sum + s.durationSeconds, 0);
+  const sumOf = (type: string) =>
+    todaySessions.filter((s) => s.type === type).reduce((sum, s) => sum + s.durationSeconds, 0);
   return {
+    workSeconds: sumOf("WORK"),
+    studySeconds: sumOf("STUDY"),
     sessionCount: todaySessions.length,
     totalSeconds,
     avgSeconds: todaySessions.length > 0 ? Math.round(totalSeconds / todaySessions.length) : 0,

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteSession } from "@/services/sessions";
 import { useToast } from "@/providers/toast-provider";
+import { emitSessionsChanged } from "@/lib/sessions-events";
 import { scheduleSessionDelete, UNDO_DELAY_MS } from "@/lib/pending-session-deletes";
 
 interface DeleteSessionDialogProps {
@@ -28,6 +29,7 @@ export function DeleteSessionDialog({ sessionId, open, onOpenChange, onDeleted }
           console.error(err);
           toast.error(t("toast.sessionDeleteFailed"), t("toast.tryAgain"));
         }
+        emitSessionsChanged();
         onDeleted();
       }
     );

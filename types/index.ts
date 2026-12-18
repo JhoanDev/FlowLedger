@@ -124,6 +124,8 @@ export interface TodayStats {
   sessionCount: number;
   totalSeconds: number;
   avgSeconds: number; // average per session
+  workSeconds: number;
+  studySeconds: number;
 }
 
 // ─── Dashboard Visualization Types ──────────────────────────────

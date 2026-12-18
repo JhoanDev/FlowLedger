@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { notify } from "@/lib/notify";
+import { emitSessionsChanged } from "@/lib/sessions-events";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSessionTimer } from "@/hooks/use-session-timer";
@@ -325,6 +326,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         );
       }
       reset();
+      emitSessionsChanged();
     },
     [config, startedAt, finishedAt, elapsedSeconds, reset]
   );
