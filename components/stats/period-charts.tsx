@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { useFormatters } from "@/hooks/use-formatters";
-import { formatShortDate } from "@/lib/format";
 import type { DurationBucket, HourCell, RankedItem, WeekPoint } from "@/types";
 
 /* Shared frame: title + chart or an empty state. */
@@ -59,7 +58,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekPoint[] }) {
             <div
               key={w.weekStart}
               className="flex h-full min-w-0 flex-1 flex-col justify-end"
-              title={`${formatShortDate(w.weekStart, fmt.locale)} · ${t("session.work")} ${fmt.duration(w.workSeconds)} · ${t("session.study")} ${fmt.duration(w.studySeconds)}`}
+              title={`${fmt.shortDate(w.weekStart)} · ${t("session.work")} ${fmt.duration(w.workSeconds)} · ${t("session.study")} ${fmt.duration(w.studySeconds)}`}
             >
               <div className="flex flex-col justify-end overflow-hidden rounded-t-sm" style={{ height: `${(total / max) * 100}%` }}>
                 <div className="bg-study" style={{ height: total ? `${(w.studySeconds / total) * 100}%` : 0 }} />
@@ -72,7 +71,7 @@ export function WeeklyChart({ weeks }: { weeks: WeekPoint[] }) {
       <div className="mt-1.5 flex gap-1 text-[10px] text-muted-foreground">
         {weeks.map((w, i) => (
           <span key={w.weekStart} className="min-w-0 flex-1 truncate text-center tabular-nums">
-            {i % every === 0 ? formatShortDate(w.weekStart, fmt.locale) : ""}
+            {i % every === 0 ? fmt.shortDate(w.weekStart) : ""}
           </span>
         ))}
       </div>
@@ -195,7 +194,7 @@ export function RatingLine({ weeks }: { weeks: WeekPoint[] }) {
         {weeks.map((w, i) =>
           w.avgRating !== null ? (
             <circle key={w.weekStart} cx={x(i)} cy={y(w.avgRating)} r={3} fill="currentColor">
-              <title>{`${formatShortDate(w.weekStart, fmt.locale)} · ${w.avgRating.toFixed(1)}`}</title>
+              <title>{`${fmt.shortDate(w.weekStart)} · ${w.avgRating.toFixed(1)}`}</title>
             </circle>
           ) : null
         )}

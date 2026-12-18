@@ -332,7 +332,7 @@ const ptBR = {
     timeFormat: "Formato de Hora",
     timeFormatDesc: "Relógios de 12 ou 24 horas.",
     dateFormat: "Formato de Data",
-    dateFormatDesc: "Layout para calendários e históricos.",
+    dateFormatDesc: "Ordem de dia e mês nas datas, listas e no seletor de datas.",
     strictMode: "Modo Rigoroso",
     strictModeDesc: "Forçar tela cheia durante o foco.",
     notifications: "Notificações",

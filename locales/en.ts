@@ -332,7 +332,7 @@ const en = {
     timeFormat: "Time Format",
     timeFormatDesc: "12-hour or 24-hour clocks.",
     dateFormat: "Date Format",
-    dateFormatDesc: "Layout for calendars and histories.",
+    dateFormatDesc: "Order of day and month in dates, lists and the date picker.",
     strictMode: "Strict Mode",
     strictModeDesc: "Force full-screen focus.",
     notifications: "Notifications",

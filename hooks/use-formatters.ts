@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { useSettings } from "@/providers/settings-provider";
 import {
   formatDuration,
+  formatDayMonth,
   formatHours,
+  formatLongDate,
   formatRelativeDate,
   formatShortDate,
   formatTimeOfDay,
@@ -16,6 +18,7 @@ export function useFormatters() {
   const { settings } = useSettings();
   const locale = resolveLocale(i18n.language);
   const hour12 = settings?.timeFormat === "12h";
+  const order = settings?.dateFormat ?? "BR";
 
   return useMemo(
     () => ({
@@ -23,10 +26,18 @@ export function useFormatters() {
       hour12,
       duration: formatDuration,
       hours: (h: number) => formatHours(h, locale),
-      relativeDate: (iso: string, now: number) => formatRelativeDate(iso, locale, now),
-      shortDate: (iso: string, withYear?: boolean) => formatShortDate(iso, locale, withYear),
+      dateFormat: order,
+      relativeDate: (iso: string, now: number) => formatRelativeDate(iso, locale, now, order),
+      shortDate: (iso: string, withYear?: boolean) => formatShortDate(iso, locale, withYear, order),
+      /** "Wednesday, March 18" / "Wednesday, 18 March" (preference-aware). */
+      longDate: (date: Date) => formatLongDate(date, locale, order),
+      /** "Wed, Mar 18" / "Wed, 18 Mar"; `long` spells weekday and month out. */
+      dayMonth: (date: Date, opts?: { long?: boolean }) =>
+        formatDayMonth(date, locale, order, opts?.long ? { weekday: "long", month: "long" } : { weekday: "short" }),
+      /** "Mar 18" / "18 Mar" without weekday. */
+      dayMonthShort: (date: Date) => formatDayMonth(date, locale, order),
       time: (iso: string) => formatTimeOfDay(iso, locale, hour12),
     }),
-    [locale, hour12]
+    [locale, hour12, order]
   );
 }

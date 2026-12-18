@@ -39,7 +39,7 @@ import { getTags } from "@/services/tags";
 import { getRecentActivities } from "@/services/dashboard";
 import { showShortcutsHelp } from "@/lib/shortcuts-help";
 import { repeatIntent } from "@/lib/repeat-session";
-import { formatLongDate, parseLocalDate } from "@/lib/format";
+import { parseLocalDate } from "@/lib/format";
 import { parsePaletteDate } from "@/lib/palette-date";
 import type { SessionPreset } from "@/lib/navigation-intent";
 
@@ -103,7 +103,7 @@ export function CommandPalette() {
     };
   }, [isOpen]);
 
-  const { locale } = useFormatters();
+  const fmt = useFormatters();
 
   // Projects, tags and the last session are fetched each time the palette opens.
   const entities = useAsync(async () => {
@@ -192,7 +192,7 @@ export function CommandPalette() {
       items.push({
         id: `date-${isoDate}`,
         group: "dates",
-        label: formatLongDate(parseLocalDate(isoDate), locale),
+        label: fmt.longDate(parseLocalDate(isoDate)),
         hint: t("commandPalette.openInLogbook"),
         icon: CalendarDays,
         action: () => {
@@ -260,7 +260,7 @@ export function CommandPalette() {
         });
     }
     return items;
-  }, [query, dateFormat, locale, entities.data, t, close, navigate]);
+  }, [query, dateFormat, fmt, entities.data, t, close, navigate]);
 
   const filtered = React.useMemo(() => {
     const q = normalize(query.trim());

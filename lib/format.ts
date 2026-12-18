@@ -3,6 +3,8 @@
  * explicitly (see hooks/use-now) so components stay render-pure.
  */
 
+import type { DateFormatOption } from "@/types";
+
 export type AppLocale = "pt-BR" | "en-US";
 
 /* ─── Cached Intl formatters ───────────────────────────────────────
@@ -87,31 +89,52 @@ function capitalize(s: string, locale: AppLocale): string {
   return s.charAt(0).toLocaleUpperCase(locale) + s.slice(1);
 }
 
+/**
+ * Day + month (optionally weekday / year) with the order set by the "date
+ * format" preference: BR = day first ("18 Mar", "Wed, 18 Mar"), US = month
+ * first ("Mar 18"). The words still follow the UI language.
+ */
+export function formatDayMonth(
+  date: Date,
+  locale: AppLocale,
+  order: DateFormatOption,
+  options: { weekday?: "short" | "long"; month?: "short" | "long"; year?: boolean } = {}
+): string {
+  const { weekday, month = "short", year = false } = options;
+  const fields: Intl.DateTimeFormatOptions = { day: "numeric", month, ...(weekday && { weekday }), ...(year && { year: "numeric" }) };
+
+  // English has a day-first variant of its own.
+  if (locale === "en-US") return formatDate(date, order === "BR" ? "en-GB" : "en-US", fields);
+  if (order === "BR") return formatDate(date, locale, fields);
+
+  // Portuguese month-first: no native pattern, so compose it from the parts.
+  const parts = getDateFormatter(locale, fields).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value;
+  const day = `${get("month")} ${get("day")}`;
+  return `${weekday ? `${get("weekday")}, ` : ""}${day}${year ? `, ${get("year")}` : ""}`;
+}
+
+/** Order used when the caller doesn't know the preference: the language's own. */
+const defaultOrder = (locale: AppLocale): DateFormatOption => (locale === "pt-BR" ? "BR" : "US");
+
 /** "Today", "Yesterday", "3 days ago", else "Mar 8" (with year if not current). */
-export function formatRelativeDate(iso: string, locale: AppLocale, now: number): string {
+export function formatRelativeDate(iso: string, locale: AppLocale, now: number, order = defaultOrder(locale)): string {
   const date = new Date(iso);
   const today = new Date(now);
   const diff = calendarDayDiff(date, today);
   if (diff >= 0 && diff < 7) {
     return capitalize(getRelativeFormatter(locale, { numeric: "auto" }).format(-diff, "day"), locale);
   }
-  return formatShortDate(iso, locale, date.getFullYear() !== today.getFullYear());
+  return formatShortDate(iso, locale, date.getFullYear() !== today.getFullYear(), order);
 }
 
-export function formatShortDate(iso: string, locale: AppLocale, withYear = false): string {
+export function formatShortDate(iso: string, locale: AppLocale, withYear = false, order = defaultOrder(locale)): string {
   const date = iso.length === 10 ? parseLocalDate(iso) : new Date(iso);
-  return formatDate(
-    date,
-    locale,
-    withYear ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }
-  );
+  return formatDayMonth(date, locale, order, { year: withYear });
 }
 
-export function formatLongDate(date: Date, locale: AppLocale): string {
-  return capitalize(
-    formatDate(date, locale, { weekday: "long", day: "numeric", month: "long" }),
-    locale
-  );
+export function formatLongDate(date: Date, locale: AppLocale, order = defaultOrder(locale)): string {
+  return capitalize(formatDayMonth(date, locale, order, { weekday: "long", month: "long" }), locale);
 }
 
 export function formatTimeOfDay(iso: string, locale: AppLocale, hour12: boolean): string {

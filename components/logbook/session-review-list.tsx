@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SessionItem, SessionItemSkeleton } from "@/components/sessions/session-item";
 import { duration, ease, fadeUp, stagger } from "@/lib/motion";
-import { formatDuration, formatLongDate, parseLocalDate } from "@/lib/format";
+import { formatDuration, parseLocalDate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { ActivityEntry } from "@/types";
 
@@ -23,7 +23,7 @@ interface SessionReviewListProps {
 
 export function SessionReviewList({ date, activities, isLoading, onSessionDeleted, error, onRetry }: SessionReviewListProps) {
   const { t } = useTranslation();
-  const { locale } = useFormatters();
+  const fmt = useFormatters();
 
   if (!date) {
     return (
@@ -40,7 +40,7 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
       <CardHeader className="border-b border-border pb-4 xl:pb-4">
         <CardTitle>
           <BookOpen className="text-primary" />
-          {formatLongDate(parseLocalDate(date), locale)}
+          {fmt.longDate(parseLocalDate(date))}
         </CardTitle>
         <p className="pl-6 text-xs tabular-nums text-muted-foreground">
           {isLoading || error ? " " : t("logbook.daySummary", { count: activities.length, duration: formatDuration(totalSeconds) })}

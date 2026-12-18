@@ -122,7 +122,7 @@ export function LogbookCalendar({
                 const selected = day.date === selectedDate;
                 const isToday = day.date === todayIso;
                 const pct = day.hasActivity ? Math.round(((day.totalSeconds || 0) / maxSeconds) * 100) : 0;
-                const dateLabel = formatDate(parseLocalDate(day.date), fmt.locale, { weekday: "long", day: "numeric", month: "long" });
+                const dateLabel = fmt.dayMonth(parseLocalDate(day.date), { long: true });
 
                 return (
                   <button

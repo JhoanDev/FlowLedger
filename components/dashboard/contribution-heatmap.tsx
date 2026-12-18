@@ -109,7 +109,7 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
   const labels = React.useMemo(() => {
     const map = new Map<string, string>();
     for (const col of columns) for (const cell of col) {
-      const date = formatDate(parseLocalDate(cell.date), fmt.locale, { weekday: "short", day: "numeric", month: "short" });
+      const date = fmt.dayMonth(parseLocalDate(cell.date));
       map.set(
         cell.date,
         !cell.day || cell.day.sessionCount === 0
@@ -118,7 +118,7 @@ export function ContributionHeatmap({ data, isLoading, selectedDate, onSelectDat
       );
     }
     return map;
-  }, [columns, fmt.locale, t]);
+  }, [columns, fmt, t]);
 
   const showTip = React.useCallback((el: HTMLElement, text: string) => {
     const r = el.getBoundingClientRect();

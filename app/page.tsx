@@ -18,7 +18,7 @@ import { useNow } from "@/hooks/use-now";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { fadeUp, stagger } from "@/lib/motion";
-import { formatLongDate, parseLocalDate } from "@/lib/format";
+import { parseLocalDate } from "@/lib/format";
 import {
   getStats,
   getRecentActivities,
@@ -33,12 +33,12 @@ import type { ActivityEntry } from "@/types";
 
 function useGreeting(now: number) {
   const { t } = useTranslation();
-  const { locale } = useFormatters();
+  const fmt = useFormatters();
   if (!now) return "";
   const date = new Date(now);
   const h = date.getHours();
   const greeting = h < 12 ? t("dashboard.greetingMorning") : h < 18 ? t("dashboard.greetingAfternoon") : t("dashboard.greetingEvening");
-  return `${greeting} · ${formatLongDate(date, locale)}`;
+  return `${greeting} · ${fmt.longDate(date)}`;
 }
 
 export default function Dashboard() {
@@ -111,7 +111,7 @@ export default function Dashboard() {
 
   const dayTitle = selectedDate
     ? t("dashboard.daySessions", {
-        date: parseLocalDate(selectedDate).toLocaleDateString(fmt.locale, { weekday: "short", day: "numeric", month: "short" }),
+        date: fmt.dayMonth(parseLocalDate(selectedDate)),
       })
     : undefined;
 

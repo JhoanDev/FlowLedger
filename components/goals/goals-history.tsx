@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { formatDate, parseLocalDate, type AppLocale } from "@/lib/format";
+import { parseLocalDate } from "@/lib/format";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { WeeklyGoal, WeeklyGoalSummary } from "@/types";
 
@@ -45,10 +45,10 @@ function SummaryStats({ summary }: { summary: WeeklyGoalSummary }) {
   );
 }
 
-function weekLabel(weekStart: string, locale: AppLocale): string {
+function weekLabel(weekStart: string, fmt: ReturnType<typeof useFormatters>): string {
   const start = parseLocalDate(weekStart);
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
-  const f = (d: Date) => formatDate(d, locale, { day: "numeric", month: "short" });
+  const f = fmt.dayMonthShort;
   return `${f(start)} – ${f(end)}`;
 }
 
@@ -61,7 +61,7 @@ function WeekBlock({ weekStart, goals }: { weekStart: string; goals: WeeklyGoal[
   return (
     <section className="space-y-2.5">
       <header className="flex items-center justify-between gap-2">
-        <h4 className="text-[13px] font-medium">{weekLabel(weekStart, fmt.locale)}</h4>
+        <h4 className="text-[13px] font-medium">{weekLabel(weekStart, fmt)}</h4>
         <span className={cn("text-[11px] tabular-nums", allMet ? "font-medium text-success" : "text-muted-foreground")}>
           {t("goals.weekMet", { met, total: goals.length })}
         </span>

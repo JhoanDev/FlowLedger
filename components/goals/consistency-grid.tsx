@@ -23,7 +23,8 @@ interface ConsistencyGridProps {
 export function ConsistencyGrid({ data, isLoading, error, onRetry }: ConsistencyGridProps) {
   const { t } = useTranslation();
   const navigate = useAppNavigate();
-  const { locale } = useFormatters();
+  const fmt = useFormatters();
+  const { locale } = fmt;
   const now = useNow();
   const todayIso = now ? toLocalISODate(new Date(now)) : "";
 
@@ -55,7 +56,7 @@ export function ConsistencyGrid({ data, isLoading, error, onRetry }: Consistency
             {data.map((day) => {
               // Parse as a local date: `new Date("YYYY-MM-DD")` is UTC and shows the previous day west of GMT.
               const date = parseLocalDate(day.date);
-              const label = formatDate(date, locale, { weekday: "short", day: "numeric", month: "short" });
+              const label = fmt.dayMonth(date);
               const isToday = day.date === todayIso;
               const description = t(day.hasActivity ? "goals.activeDay" : "goals.inactiveDay", { date: label });
               return (
