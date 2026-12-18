@@ -8,6 +8,7 @@ import { DeleteSessionDialog } from "@/components/ui/delete-session-dialog";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
+import { usePendingSessionDeletes } from "@/lib/pending-session-deletes";
 import type { ActivityEntry } from "@/types";
 
 /* ─── Small building blocks ─────────────────────────────────────── */
@@ -192,6 +193,7 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
   const now = useNow();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const { primary, chips } = useLabels(activity);
+  const pendingDeletes = usePendingSessionDeletes();
 
   const dialog = (
     <DeleteSessionDialog
@@ -201,6 +203,9 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
       onDeleted={() => onDeleted?.()}
     />
   );
+
+  // Deleted but still inside the undo window.
+  if (pendingDeletes.has(activity.id)) return null;
 
   if (variant === "compact") {
     const visibleChips = chips.slice(0, 1);

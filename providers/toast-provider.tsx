@@ -16,11 +16,19 @@ export interface ToastOptions {
   variant?: ToastVariant;
   /** ms; errors default to longer. */
   duration?: number;
+  /** Button inside the toast (e.g. "Undo"); the toast closes after the click. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
 }
 
 interface ToastItem extends Required<Pick<ToastOptions, "title" | "variant" | "duration">> {
   id: number;
   description?: string;
+  action?: ToastAction;
 }
 
 type ToastFn = ((opts: ToastOptions) => number) & {
@@ -57,6 +65,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         description: opts.description,
         variant,
         duration: opts.duration ?? DEFAULT_DURATION[variant],
+        action: opts.action,
       };
       setToasts((list) => [...list, item].slice(-MAX_VISIBLE));
       return id;
@@ -130,6 +139,18 @@ function ToastCard({ item, onDismiss, closeLabel }: { item: ToastItem; onDismiss
       <div className="min-w-0 space-y-0.5">
         <p className="text-sm font-medium leading-5">{item.title}</p>
         {item.description && <p className="text-[13px] leading-5 text-muted-foreground">{item.description}</p>}
+        {item.action && (
+          <button
+            type="button"
+            onClick={() => {
+              item.action?.onClick();
+              onDismiss();
+            }}
+            className="-ml-1 mt-1 rounded-md px-1 py-0.5 text-[13px] font-medium text-primary outline-none transition-colors duration-150 hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {item.action.label}
+          </button>
+        )}
       </div>
       <button
         type="button"

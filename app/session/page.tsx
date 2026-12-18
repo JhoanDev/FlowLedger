@@ -16,8 +16,9 @@ import { Card } from "@/components/ui/card";
 import { EntityChip } from "@/components/sessions/session-item";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, toLocalISODate } from "@/lib/format";
 import { useAsync } from "@/hooks/use-async";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useActiveSession } from "@/providers/session-provider";
 import { useToast } from "@/providers/toast-provider";
@@ -88,6 +89,7 @@ export default function SessionPage() {
   const router = useRouter();
   const { t } = useTranslation();
   const toast = useToast();
+  const navigateTo = useAppNavigate();
   const fmt = useFormatters();
   const session = useActiveSession();
   const { state: sessionState, config: sessionConfig, startedAt, finishedAt, elapsedSeconds } = session;
@@ -126,9 +128,14 @@ export default function SessionPage() {
       : Math.max(1, Math.round((end.getTime() - (startedAt?.getTime() ?? end.getTime())) / 1000));
 
   const handleReviewSaved = async (data: SessionReviewData) => {
+    const day = toLocalISODate(startedAt ?? new Date());
     try {
       await session.save(data);
-      toast.success(t("toast.sessionSaved"));
+      toast({
+        title: t("toast.sessionSaved"),
+        variant: "success",
+        action: { label: t("toast.viewInLogbook"), onClick: () => navigateTo({ to: "/logbook", date: day }) },
+      });
       router.push("/");
     } catch (error) {
       // Stay on the review screen so the session isn't lost; the user can retry.

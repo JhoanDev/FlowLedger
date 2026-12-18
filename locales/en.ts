@@ -390,6 +390,8 @@ const en = {
     goalCreated: "Goal created",
     goalDeleted: "Goal removed",
     goalFailed: "Couldn't update goals",
+    undo: "Undo",
+    viewInLogbook: "View in logbook",
     tryAgain: "Please try again.",
     settingsFailed: "Couldn't save the setting",
   },

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteSession } from "@/services/sessions";
 import { useToast } from "@/providers/toast-provider";
+import { scheduleSessionDelete, UNDO_DELAY_MS } from "@/lib/pending-session-deletes";
 
 interface DeleteSessionDialogProps {
   sessionId: number;
@@ -18,14 +19,24 @@ export function DeleteSessionDialog({ sessionId, open, onOpenChange, onDeleted }
   const toast = useToast();
 
   const handleConfirm = async () => {
-    try {
-      await deleteSession(sessionId);
-      toast.success(t("toast.sessionDeleted"));
-      onDeleted();
-    } catch (err) {
-      console.error(err);
-      toast.error(t("toast.sessionDeleteFailed"), t("toast.tryAgain"));
-    }
+    // The session disappears now but is only deleted after the undo window.
+    const undo = scheduleSessionDelete(
+      sessionId,
+      () => deleteSession(sessionId),
+      (err) => {
+        if (err) {
+          console.error(err);
+          toast.error(t("toast.sessionDeleteFailed"), t("toast.tryAgain"));
+        }
+        onDeleted();
+      }
+    );
+    toast({
+      title: t("toast.sessionDeleted"),
+      variant: "success",
+      duration: UNDO_DELAY_MS,
+      action: { label: t("toast.undo"), onClick: undo },
+    });
   };
 
   return (

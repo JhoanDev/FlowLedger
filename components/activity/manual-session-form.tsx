@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
 import { formatDuration, toLocalISODate } from "@/lib/format";
 import { useAsync } from "@/hooks/use-async";
+import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { useToast } from "@/providers/toast-provider";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
@@ -48,6 +49,7 @@ const toMinutes = (hhmm: string) => {
 export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
   const { t } = useTranslation();
   const toast = useToast();
+  const navigateTo = useAppNavigate();
 
   const [sessionType, setSessionType] = React.useState<SessionType>(preset?.type ?? "WORK");
   const [projectId, setProjectId] = React.useState<number | null>(preset?.projectId ?? null);
@@ -137,7 +139,11 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
         },
         tagIds
       );
-      toast.success(t("toast.sessionSaved"));
+      toast({
+        title: t("toast.sessionSaved"),
+        variant: "success",
+        action: { label: t("toast.viewInLogbook"), onClick: () => navigateTo({ to: "/logbook", date }) },
+      });
       onSaved?.();
     } catch (err) {
       console.error("Failed to save manual session:", err);

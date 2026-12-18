@@ -390,6 +390,8 @@ const ptBR = {
     goalCreated: "Meta criada",
     goalDeleted: "Meta removida",
     goalFailed: "Não foi possível atualizar as metas",
+    undo: "Desfazer",
+    viewInLogbook: "Ver no diário",
     tryAgain: "Tente novamente.",
     settingsFailed: "Não foi possível salvar a configuração",
   },
