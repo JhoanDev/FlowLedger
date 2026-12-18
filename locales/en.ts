@@ -361,6 +361,16 @@ const en = {
     localFirst: "Local-first · your data never leaves this machine.",
   },
 
+  shortcuts: {
+    title: "Keyboard shortcuts",
+    description: "Work without leaving the keyboard.",
+    newSession: "New session",
+    logPast: "Log a past session",
+    palette: "Command palette",
+    sidebar: "Collapse sidebar",
+    pauseResume: "Pause / resume the timer",
+    thisList: "Show this list",
+  },
   // ─── Native notifications ────────────────────────────────────
   notify: {
     focusDone: "Focus complete",

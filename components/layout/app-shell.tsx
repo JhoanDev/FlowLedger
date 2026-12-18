@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Sidebar } from "@/components/sidebar";
 import { TopNav } from "@/components/top-nav";
+import { KeyboardShortcuts } from "@/components/layout/keyboard-shortcuts";
 import { Titlebar } from "@/components/layout/titlebar";
 import { duration, ease, pageTransition } from "@/lib/motion";
 
@@ -62,6 +63,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
+      <KeyboardShortcuts />
+
       {/* Desktop sidebar */}
       <div className="hidden h-full shrink-0 md:flex">
         <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />

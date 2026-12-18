@@ -361,6 +361,16 @@ const ptBR = {
     localFirst: "Local-first · seus dados nunca saem desta máquina.",
   },
 
+  shortcuts: {
+    title: "Atalhos de teclado",
+    description: "Trabalhe sem tirar as mãos do teclado.",
+    newSession: "Nova sessão",
+    logPast: "Registrar sessão passada",
+    palette: "Paleta de comandos",
+    sidebar: "Recolher a barra lateral",
+    pauseResume: "Pausar / retomar o timer",
+    thisList: "Mostrar esta lista",
+  },
   // ─── Native notifications ────────────────────────────────────
   notify: {
     focusDone: "Foco concluído",

@@ -10,6 +10,7 @@ import {
   Command,
   Flame,
   CalendarDays,
+  Keyboard,
   Repeat,
   Folder,
   GraduationCap,
@@ -35,6 +36,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
 import { getRecentActivities } from "@/services/dashboard";
+import { showShortcutsHelp } from "@/lib/shortcuts-help";
 import { repeatIntent } from "@/lib/repeat-session";
 import { formatLongDate, parseLocalDate } from "@/lib/format";
 import { parsePaletteDate } from "@/lib/palette-date";
@@ -148,6 +150,16 @@ export function CommandPalette() {
             },
           ]
         : []),
+      {
+        id: "show-shortcuts",
+        group: "actions",
+        label: t("shortcuts.title"),
+        icon: Keyboard,
+        action: () => {
+          close();
+          showShortcutsHelp();
+        },
+      },
       {
         id: "toggle-theme",
         group: "actions",
