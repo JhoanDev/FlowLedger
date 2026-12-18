@@ -247,6 +247,46 @@ pub fn update_weekly_goal(
         .map_err(|_| format!("WeeklyGoal {} not found", id))
 }
 
+/// Copies last week's goals into `week_start`'s week. Skips goals whose
+/// project/tag no longer exists and goals already present (same type, project
+/// and tag). Returns how many were copied.
+fn clone_previous_week_goals_inner(
+    conn: &rusqlite::Connection,
+    week_start: &str,
+) -> Result<i64, String> {
+    let current = chrono::NaiveDate::parse_from_str(week_start, "%Y-%m-%d")
+        .map_err(|e| format!("Invalid week start: {}", e))?;
+    let previous = (current - chrono::Duration::days(7))
+        .format("%Y-%m-%d")
+        .to_string();
+
+    let copied = conn
+        .execute(
+            "INSERT INTO weekly_goals (type, label, target_hours, project_id, tag_id, week_start)
+             SELECT g.type, g.label, g.target_hours, g.project_id, g.tag_id, ?1
+             FROM weekly_goals g
+             WHERE g.week_start = ?2
+               AND (g.project_id IS NOT NULL OR g.tag_id IS NOT NULL)
+               AND NOT EXISTS (
+                   SELECT 1 FROM weekly_goals c
+                   WHERE c.week_start = ?1
+                     AND c.type = g.type
+                     AND c.project_id IS g.project_id
+                     AND c.tag_id IS g.tag_id
+               )
+             ORDER BY g.id ASC",
+            rusqlite::params![week_start, previous],
+        )
+        .map_err(|e| format!("Clone error: {}", e))?;
+    Ok(copied as i64)
+}
+
+#[tauri::command(async)]
+pub fn clone_previous_week_goals(db: State<'_, DbPool>) -> Result<i64, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    clone_previous_week_goals_inner(&conn, &get_current_week_start())
+}
+
 #[tauri::command(async)]
 pub fn delete_weekly_goal(db: State<'_, DbPool>, id: i64) -> Result<bool, String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
@@ -462,5 +502,64 @@ mod tests {
         assert_eq!(resolve_label(&conn, "STUDY", None, Some(tag)), "Rust");
         assert_eq!(resolve_label(&conn, "WORK", Some(999), None), "General");
         assert_eq!(resolve_label(&conn, "STUDY", None, None), "General");
+    }
+
+    fn insert_goal(conn: &Connection, week: &str, kind: &str, project: Option<i64>, tag: Option<i64>) {
+        conn.execute(
+            "INSERT INTO weekly_goals (type, label, target_hours, project_id, tag_id, week_start)
+             VALUES (?1, 'x', 5, ?2, ?3, ?4)",
+            rusqlite::params![kind, project, tag, week],
+        )
+        .unwrap();
+    }
+
+    fn count(conn: &Connection, week: &str) -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM weekly_goals WHERE week_start = ?1",
+            rusqlite::params![week],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn tc_g_clone01_copies_previous_week_goals() {
+        let conn = setup();
+        conn.execute("INSERT INTO projects (name) VALUES ('App')", []).unwrap();
+        conn.execute("INSERT INTO tags (name) VALUES ('Rust')", []).unwrap();
+        insert_goal(&conn, "2023-12-25", "WORK", Some(1), None);
+        insert_goal(&conn, "2023-12-25", "STUDY", None, Some(1));
+
+        let copied = clone_previous_week_goals_inner(&conn, WEEK).unwrap();
+
+        assert_eq!(copied, 2);
+        assert_eq!(count(&conn, WEEK), 2);
+        assert_eq!(count(&conn, "2023-12-25"), 2, "the old week is untouched");
+    }
+
+    #[test]
+    fn tc_g_clone02_skips_goals_already_present() {
+        let conn = setup();
+        conn.execute("INSERT INTO projects (name) VALUES ('App')", []).unwrap();
+        insert_goal(&conn, "2023-12-25", "WORK", Some(1), None);
+        insert_goal(&conn, WEEK, "WORK", Some(1), None);
+
+        assert_eq!(clone_previous_week_goals_inner(&conn, WEEK).unwrap(), 0);
+        assert_eq!(count(&conn, WEEK), 1);
+        assert_eq!(clone_previous_week_goals_inner(&conn, WEEK).unwrap(), 0, "idempotent");
+    }
+
+    #[test]
+    fn tc_g_clone03_skips_goals_whose_target_was_deleted() {
+        let conn = setup();
+        insert_goal(&conn, "2023-12-25", "WORK", None, None);
+
+        assert_eq!(clone_previous_week_goals_inner(&conn, WEEK).unwrap(), 0);
+    }
+
+    #[test]
+    fn tc_g_clone04_invalid_week_is_an_error() {
+        let conn = setup();
+        assert!(clone_previous_week_goals_inner(&conn, "nope").is_err());
     }
 }

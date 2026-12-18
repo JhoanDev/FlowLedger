@@ -52,6 +52,7 @@ pub fn run() {
             commands::goals::create_weekly_goal,
             commands::goals::update_weekly_goal,
             commands::goals::delete_weekly_goal,
+            commands::goals::clone_previous_week_goals,
             commands::goals::get_goal_progress,
             commands::goals::get_goals_summary,
             commands::goals::get_goals_history,

@@ -130,6 +130,28 @@ export const goalsService = {
     if (idx !== -1) mockWeeklyGoals.splice(idx, 1);
   },
 
+  /** Copies last week's goals into the current week; resolves to how many were copied. */
+  async clonePreviousWeekGoals(): Promise<number> {
+    if (isTauri()) return invokeTauri<number>("clone_previous_week_goals");
+
+    await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+    const current = getWeekStartUTC(new Date());
+    const prev = new Date(current + "T00:00:00Z");
+    prev.setUTCDate(prev.getUTCDate() - 7);
+    const previousWeek = prev.toISOString().split("T")[0];
+    let copied = 0;
+    for (const g of mockWeeklyGoals.filter((x) => x.weekStart === previousWeek)) {
+      if (g.projectId === null && g.tagId === null) continue;
+      const exists = mockWeeklyGoals.some(
+        (c) => c.weekStart === current && c.type === g.type && c.projectId === g.projectId && c.tagId === g.tagId
+      );
+      if (exists) continue;
+      mockWeeklyGoals.push({ ...g, id: getNextGoalId(), weekStart: current, currentHours: 0, createdAt: new Date().toISOString() });
+      copied++;
+    }
+    return copied;
+  },
+
   async getGoalProgress(goalId: number): Promise<{ currentHours: number; percentage: number }> {
     if (isTauri()) return invokeTauri<{ currentHours: number; percentage: number }>("get_goal_progress", { goalId });
 

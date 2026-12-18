@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CheckCircle2, Pencil, Play, Plus, Target, Trash2, X } from "lucide-react";
+import { Check, CheckCircle2, Copy, Pencil, Play, Plus, Target, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { duration, ease } from "@/lib/motion";
@@ -38,6 +38,8 @@ interface CurrentWeekGoalsProps {
   onAdd: (input: WeeklyGoalInput) => Promise<void> | void;
   onEdit: (id: number, data: { targetHours?: number }) => Promise<void> | void;
   onRemove: (id: number) => Promise<void> | void;
+  /** Copies last week's goals into this (empty) week. */
+  onCopyPrevious?: () => Promise<void> | void;
 }
 
 /* ─── Add goal form ─────────────────────────────────────────────── */
@@ -302,9 +304,19 @@ export function CurrentWeekGoals({
   onAdd,
   onEdit,
   onRemove,
+  onCopyPrevious,
 }: CurrentWeekGoalsProps) {
   const { t } = useTranslation();
   const [formOpen, setFormOpen] = React.useState(false);
+  const [copying, setCopying] = React.useState(false);
+  const handleCopyPrevious = async () => {
+    setCopying(true);
+    try {
+      await onCopyPrevious?.();
+    } finally {
+      setCopying(false);
+    }
+  };
   // A new "create goal" intent opens the form (pre-filled via addPreset).
   const [seenPresetKey, setSeenPresetKey] = React.useState(addPresetKey);
   if (addPresetKey !== seenPresetKey) {
@@ -378,10 +390,18 @@ export function CurrentWeekGoals({
                 title={t("goals.noGoals")}
                 description={t("goals.noGoalsDesc")}
                 action={
-                  <Button size="sm" variant="outline" onClick={() => setFormOpen(true)}>
-                    <Plus className="h-3.5 w-3.5" />
-                    {t("goals.addGoal")}
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setFormOpen(true)}>
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("goals.addGoal")}
+                    </Button>
+                    {onCopyPrevious && (
+                      <Button size="sm" variant="ghost" loading={copying} onClick={handleCopyPrevious}>
+                        {!copying && <Copy className="h-3.5 w-3.5" />}
+                        {t("goals.copyLastWeek")}
+                      </Button>
+                    )}
+                  </div>
                 }
               />
             )

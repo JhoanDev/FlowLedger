@@ -30,6 +30,7 @@ export default function GoalsPage() {
     addGoal, 
     editGoal,
     removeGoal,
+    copyPreviousWeek,
     error: goalsError,
     historyError,
     refreshGoals,
@@ -74,6 +75,17 @@ export default function GoalsPage() {
     } catch (err) {
       console.error(err);
       toast.error(t("toast.goalFailed"), t("toast.tryAgain"));
+    }
+  };
+
+  const handleCopyPreviousWeek = async () => {
+    try {
+      const copied = await copyPreviousWeek();
+      if (copied > 0) toast.success(t("toast.goalsCopied", { count: copied }));
+      else toast.info(t("toast.goalsNothingToCopy"));
+    } catch (err) {
+      console.error(err);
+      toast.error(t("toast.goalFailed"), err instanceof Error ? err.message : t("toast.tryAgain"));
     }
   };
 
@@ -126,6 +138,7 @@ export default function GoalsPage() {
               onAdd={handleAddGoal}
               onEdit={handleEditGoal}
               onRemove={handleRemoveGoal}
+              onCopyPrevious={handleCopyPreviousWeek}
             />
           </motion.div>
           <motion.div variants={fadeUp} className="min-h-0 min-w-0">

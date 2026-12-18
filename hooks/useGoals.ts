@@ -60,6 +60,15 @@ export function useGoals(weekStart?: string) {
     return updated;
   };
 
+  /** Copies last week's goals; resolves to how many were copied. */
+  const copyPreviousWeek = async () => {
+    const copied = await goalsService.clonePreviousWeekGoals();
+    if (copied > 0) {
+      await Promise.all([fetchGoals(), fetchHistoryAndSummary()]);
+    }
+    return copied;
+  };
+
   const removeGoal = async (id: number) => {
     await goalsService.deleteWeeklyGoal(id);
     setGoals((prev) => prev.filter((g) => g.id !== id));
@@ -77,6 +86,7 @@ export function useGoals(weekStart?: string) {
     addGoal,
     editGoal,
     removeGoal,
+    copyPreviousWeek,
     refreshGoals: fetchGoals,
   };
 }
