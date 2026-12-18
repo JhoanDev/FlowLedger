@@ -74,8 +74,16 @@ Na UI:
   Ctrl/Cmd+B (estado em `localStorage`) e outlet animado. Abaixo de `md` a
   sidebar vira gaveta (`TopNav`) — na prática só no preview web, porque a
   janela desktop tem mínimo de 960×600.
-- **Páginas** renderizam `<AppLayout title subtitle actions>`. Para ocupar a
-  altura toda em desktop use `lg:h-full` no root da página.
+- **Páginas** renderizam `<AppLayout title subtitle actions>`.
+- **Sem rolagem de página no desktop:** use `<AppLayout fit>`. A variante
+  `desktop:` (`globals.css`: ≥ 58rem × 32rem, a janela mínima do app é
+  960×600) trava a área na altura visível; o root da página reparte essa
+  altura (`desktop:min-h-0`, linhas `minmax(0,1fr)`, cards `h-full min-h-0`) e
+  o que não couber rola **dentro do card** (`overflow-y-auto`), nunca a
+  página. Em desktop as colunas lado a lado dependem de `desktop:`, não só de
+  `@4xl:` (na janela mínima o container tem ~848px, abaixo de `@4xl`). Abaixo
+  de desktop (preview web estreito/baixo) a página empilha e rola normal.
+  Botão de ação de formulário que rola fica em rodapé fixo fora da área rolável.
 - **Grid/flex fluido:** nunca `min-w` fixo em cards; use `min-w-0 flex-1`.
 - **Containers com scroll + itens recolhíveis:** wrappers `overflow-hidden`
   animados precisam de `shrink-0` (senão o flexbox os encolhe a zero).

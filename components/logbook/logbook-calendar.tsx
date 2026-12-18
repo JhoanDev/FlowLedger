@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,12 @@ interface LogbookCalendarProps {
   error?: string | null;
   onRetry?: () => void;
 }
+
+/**
+ * Desktop: the day grid fills the card height (rows share it; `--rows` is the number of
+ * week rows of the month) instead of keeping square cells, so it fits at any window size.
+ */
+const FILL_ROWS = "desktop:h-full desktop:grid-rows-[repeat(var(--rows),minmax(0,1fr))]";
 
 /** Tint by share of the month's busiest day (4 steps). */
 function tone(pct: number) {
@@ -66,7 +73,7 @@ export function LogbookCalendar({
   const monthSeconds = days.reduce((sum, d) => sum + (d.totalSeconds || 0), 0);
 
   return (
-    <Card className="flex h-full min-h-0 w-full flex-col @4xl:overflow-hidden">
+    <Card className="flex h-full min-h-0 w-full flex-col desktop:overflow-hidden">
       <CardHeader className="flex-row items-center justify-between gap-3 pb-3 xl:pb-3">
         <div className="min-w-0">
           <CardTitle>
@@ -102,19 +109,19 @@ export function LogbookCalendar({
           ))}
         </div>
 
-        <div className="min-h-0 flex-1 @4xl:overflow-y-auto">
+        <div className="min-h-0 flex-1 desktop:overflow-y-auto">
           {error ? (
             <ErrorState message={error} onRetry={onRetry} />
           ) : isLoading ? (
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className={cn("grid grid-cols-7 gap-1.5", FILL_ROWS)} style={{ "--rows": 5 } as CSSProperties}>
               {Array.from({ length: 35 }).map((_, i) => (
-                <div key={i} className="shimmer aspect-square rounded-lg" />
+                <div key={i} className="shimmer aspect-square rounded-lg desktop:aspect-auto" />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className={cn("grid grid-cols-7 gap-1.5", FILL_ROWS)} style={{ "--rows": Math.ceil((startPad + days.length) / 7) } as CSSProperties}>
               {Array.from({ length: startPad }).map((_, i) => (
-                <div key={`pad-${i}`} aria-hidden className="aspect-square" />
+                <div key={`pad-${i}`} aria-hidden className="aspect-square desktop:aspect-auto" />
               ))}
 
               {days.map((day) => {
@@ -133,7 +140,7 @@ export function LogbookCalendar({
                     aria-current={isToday ? "date" : undefined}
                     aria-label={day.hasActivity ? t("logbook.dayCell", { date: dateLabel, duration: formatDuration(day.totalSeconds) }) : dateLabel}
                     className={cn(
-                      "group relative flex aspect-square flex-col justify-between overflow-hidden rounded-lg border p-1.5 text-left transition-[border-color,background-color,box-shadow] duration-150 xl:p-2",
+                      "group relative flex aspect-square flex-col justify-between overflow-hidden rounded-lg border p-1.5 text-left transition-[border-color,background-color,box-shadow] duration-150 desktop:aspect-auto desktop:min-h-0 xl:p-2",
                       "outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       tone(pct),
                       selected

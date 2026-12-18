@@ -63,7 +63,7 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
 
   if (!type || id === null) {
     return (
-      <Card className="flex h-full min-h-[20rem] items-center justify-center border-dashed bg-transparent @4xl:min-h-0">
+      <Card className="flex h-full min-h-[20rem] items-center justify-center border-dashed bg-transparent desktop:min-h-0">
         <EmptyState icon={MousePointerClick} title={t("projects.exploreData")} description={t("projects.exploreDataDesc")} />
       </Card>
     );
@@ -76,7 +76,7 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
   const TypeIcon = type === "PROJECT" ? Briefcase : BookOpen;
 
   return (
-    <Card className="flex h-full flex-col @4xl:overflow-hidden">
+    <Card className="flex h-full min-h-0 flex-col desktop:overflow-hidden">
       <CardHeader className="flex-row items-center justify-between gap-3 pb-4 xl:pb-4">
         <CardTitle className="min-w-0">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: itemColor }} />
@@ -128,7 +128,7 @@ export function FilteredSessionsView({ type, id, itemName, itemColor, onClear }:
         <Stat label={t("projects.avgRating")} value={isLoading || error || avg === null ? "—" : ratingFmt.format(avg)} />
       </dl>
 
-      <CardContent className="min-h-0 flex-1 @4xl:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 desktop:overflow-y-auto">
         <h4 className="mb-3 text-xs font-medium text-muted-foreground">{t("projects.sessionHistory")}</h4>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div

@@ -39,8 +39,9 @@ export default function LogbookPage() {
   }, [selectedDate]);
 
   return (
-    <AppLayout title={t("logbook.title")} subtitle={t("logbook.subtitle")}>
-      <div className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] xl:gap-6">
+    <AppLayout title={t("logbook.title")} subtitle={t("logbook.subtitle")} fit>
+      {/* Desktop: no page scroll. Calendar and day list share the height; the day list scrolls inside its card. */}
+      <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] desktop:min-h-0 desktop:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] desktop:grid-rows-[minmax(0,1fr)] xl:gap-6">
         <div className="min-h-0 min-w-0">
           <LogbookCalendar
             currentMonth={currentMonth}

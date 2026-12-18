@@ -179,7 +179,7 @@ export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
         <CardDescription>{t("session.configureTimer")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 @4xl:overflow-y-auto">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 desktop:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={handleTypeChange} />
 
         <Field label={t("session.timerMode")}>
@@ -241,8 +241,10 @@ export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
           />
         </Field>
 
-        <div className="flex-1" />
+      </CardContent>
 
+      {/* Pinned footer: the start button (and its error) stay reachable while the fields scroll. */}
+      <div className="shrink-0 space-y-3 px-4 pb-4 xl:px-5 xl:pb-5">
         <AnimatePresence initial={false}>
           {validationError && (
             <motion.div key="error" {...collapse} className="shrink-0 overflow-hidden">
@@ -260,7 +262,7 @@ export function SessionConfigForm({ onStart, preset }: SessionConfigFormProps) {
             {t("session.start")}
           </Button>
         </div>
-      </CardContent>
+      </div>
     </Card>
   );
 }

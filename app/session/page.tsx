@@ -69,7 +69,7 @@ function PanelLauncher({
           onOpen();
         }
       }}
-      className="group flex h-full min-h-[320px] flex-col items-center justify-center gap-5 border-dashed bg-transparent p-8 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex h-full min-h-[320px] flex-col items-center justify-center gap-5 desktop:min-h-0 border-dashed bg-transparent p-8 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary-muted text-primary-muted-foreground transition-transform duration-200 group-hover:scale-105">
         <Icon className="h-6 w-6" />
@@ -190,12 +190,17 @@ export default function SessionPage() {
   );
 
   return (
-    <AppLayout title={sessionState === "ACTIVE" ? undefined : t("session.title")}>
+    <AppLayout title={sessionState === "ACTIVE" ? undefined : t("session.title")} fit>
       <div className={cn("flex h-full w-full flex-col transition-colors duration-500", themeClass)}>
         <AnimatePresence mode="wait">
           {sessionState === "IDLE" && (
-            <motion.div key="idle" {...stateTransition} className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:min-h-0 @4xl:grid-cols-2 xl:gap-6">
-              <div className="flex min-h-[400px] flex-col @4xl:min-h-0">
+            // Desktop: no page scroll. The two panels share the height; each form scrolls inside its card.
+            <motion.div
+              key="idle"
+              {...stateTransition}
+              className="grid grid-cols-1 gap-4 @4xl:grid-cols-2 desktop:h-full desktop:min-h-0 desktop:grid-cols-2 desktop:grid-rows-[minmax(0,1fr)] xl:gap-6"
+            >
+              <div className="flex min-h-[400px] flex-col desktop:min-h-0">
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "config" ? (
                     <motion.div key="config-form" {...fade} className="h-full">
@@ -214,7 +219,7 @@ export default function SessionPage() {
                   )}
                 </AnimatePresence>
               </div>
-              <div className="flex min-h-[400px] flex-col @4xl:min-h-0">
+              <div className="flex min-h-[400px] flex-col desktop:min-h-0">
                 <AnimatePresence mode="wait" initial={false}>
                   {activePanel === "manual" ? (
                     <motion.div key="manual-form" {...fade} className="h-full">

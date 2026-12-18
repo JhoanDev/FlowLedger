@@ -27,7 +27,7 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
 
   if (!date) {
     return (
-      <Card className="flex h-full min-h-[16rem] items-center justify-center border-dashed bg-transparent @4xl:min-h-0">
+      <Card className="flex h-full min-h-[16rem] items-center justify-center border-dashed bg-transparent desktop:min-h-0">
         <EmptyState icon={CalendarSearch} title={t("logbook.selectDayTitle")} description={t("logbook.selectDay")} />
       </Card>
     );
@@ -47,7 +47,7 @@ export function SessionReviewList({ date, activities, isLoading, onSessionDelete
         </p>
       </CardHeader>
 
-      <CardContent className="min-h-0 flex-1 @4xl:overflow-y-auto">
+      <CardContent className="min-h-0 flex-1 desktop:overflow-y-auto">
         <AnimatePresence mode="wait" initial={false}>
           {error ? (
             <motion.div key={`error-${date}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease: ease.out }}>

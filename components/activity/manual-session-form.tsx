@@ -169,7 +169,7 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
         <CardDescription>{t("session.recordPast")}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 @4xl:overflow-y-auto">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-5 desktop:overflow-y-auto">
         <SessionTypeToggle value={sessionType} onChange={(v) => { setSessionType(v); setValidationError(null); }} />
 
         <div className="space-y-3">
@@ -284,6 +284,10 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
           />
         </Field>
 
+      </CardContent>
+
+      {/* Pinned footer: the save button (and its error) stay reachable while the fields scroll. */}
+      <div className="shrink-0 space-y-3 px-4 pb-4 xl:px-5 xl:pb-5">
         <AnimatePresence initial={false}>
           {validationError && (
             <motion.div key="error" {...collapse} className="shrink-0 overflow-hidden">
@@ -301,7 +305,7 @@ export function ManualSessionForm({ onSaved, preset }: ManualSessionFormProps) {
             {t("session.logPastSession")}
           </Button>
         </div>
-      </CardContent>
+      </div>
     </Card>
   );
 }

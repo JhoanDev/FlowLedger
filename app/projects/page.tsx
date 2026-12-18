@@ -139,11 +139,12 @@ export default function ProjectsPage() {
   const count = (n: number) => <span className="ml-0.5 tabular-nums opacity-70">{n}</span>;
 
   return (
-    <AppLayout title={t("projects.title")} subtitle={t("projects.clickToFilter")}>
-      <div className="grid grid-cols-1 gap-4 @4xl:h-full @4xl:grid-cols-[minmax(20rem,2fr)_3fr] xl:gap-6">
+    <AppLayout title={t("projects.title")} subtitle={t("projects.clickToFilter")} fit>
+      {/* Desktop: no page scroll. The registry and the session history sit side by side; each scrolls inside its card. */}
+      <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(20rem,2fr)_3fr] desktop:min-h-0 desktop:grid-cols-[minmax(18rem,2fr)_3fr] desktop:grid-rows-[minmax(0,1fr)] xl:gap-6">
         <Card
           className={cn(
-            "flex min-h-[26rem] flex-col @4xl:h-full @4xl:min-h-0 @4xl:overflow-hidden",
+            "flex min-h-[26rem] flex-col desktop:h-full desktop:min-h-0 desktop:overflow-hidden",
             activeTab === "PROJECTS" ? "theme-work" : "theme-study"
           )}
         >
@@ -205,7 +206,7 @@ export default function ProjectsPage() {
           </AnimatePresence>
         </Card>
 
-        <div className="min-h-0 min-w-0 @4xl:h-full">
+        <div className="min-h-0 min-w-0 desktop:h-full">
           <FilteredSessionsView
             type={viewer?.type ?? null}
             id={viewer?.id ?? null}
