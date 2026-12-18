@@ -8,6 +8,7 @@ pub struct AppSettings {
     pub time_format: String,
     pub date_format: String,
     pub strict_mode_default: bool,
+    pub notifications_enabled: bool,
 }
 
 impl Default for AppSettings {
@@ -18,6 +19,7 @@ impl Default for AppSettings {
             time_format: "24h".to_string(),
             date_format: "BR".to_string(),
             strict_mode_default: true,
+            notifications_enabled: true,
         }
     }
 }

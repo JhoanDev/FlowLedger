@@ -325,6 +325,8 @@ const en = {
     dateFormatDesc: "Layout for calendars and histories.",
     strictMode: "Strict Mode",
     strictModeDesc: "Force full-screen focus.",
+    notifications: "Notifications",
+    notificationsDesc: "Notify when a Pomodoro focus or break ends.",
 
     dataVault: "Data Vault",
     dataVaultDesc:
@@ -352,6 +354,14 @@ const en = {
     localFirst: "Local-first · your data never leaves this machine.",
   },
 
+  // ─── Native notifications ────────────────────────────────────
+  notify: {
+    focusDone: "Focus complete",
+    shortBreakBody: "Time for a short break.",
+    longBreakBody: "Great work. Take a long break.",
+    breakOver: "Break over",
+    breakOverBody: "Time to focus again.",
+  },
   // ─── Command Palette ─────────────────────────────────────────
   commandPalette: {
     placeholder: "Search commands, projects, tags or a date...",

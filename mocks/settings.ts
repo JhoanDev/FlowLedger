@@ -7,4 +7,5 @@ export const mockSettings: AppSettings = {
   timeFormat: "24h",
   dateFormat: "BR",
   strictModeDefault: false,
+  notificationsEnabled: true,
 };

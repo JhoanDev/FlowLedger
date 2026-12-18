@@ -325,6 +325,8 @@ const ptBR = {
     dateFormatDesc: "Layout para calendários e históricos.",
     strictMode: "Modo Rigoroso",
     strictModeDesc: "Forçar tela cheia durante o foco.",
+    notifications: "Notificações",
+    notificationsDesc: "Avisar quando um foco ou pausa do Pomodoro terminar.",
 
     dataVault: "Cofre de Dados",
     dataVaultDesc:
@@ -352,6 +354,14 @@ const ptBR = {
     localFirst: "Local-first · seus dados nunca saem desta máquina.",
   },
 
+  // ─── Native notifications ────────────────────────────────────
+  notify: {
+    focusDone: "Foco concluído",
+    shortBreakBody: "Hora de uma pausa curta.",
+    longBreakBody: "Ótimo trabalho. Faça uma pausa longa.",
+    breakOver: "Pausa terminou",
+    breakOverBody: "Hora de voltar ao foco.",
+  },
   // ─── Command Palette ─────────────────────────────────────────
   commandPalette: {
     placeholder: "Buscar comandos, projetos, tags ou uma data...",

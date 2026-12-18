@@ -22,6 +22,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   timeFormat: "24h",
   dateFormat: "BR",
   strictModeDefault: false,
+  notificationsEnabled: true,
 };
 
 function applyThemeClass(theme: ThemeOption) {

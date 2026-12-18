@@ -12,32 +12,28 @@ fn read_setting(conn: &rusqlite::Connection, key: &str, default: &str) -> String
     .unwrap_or_else(|_| default.to_string())
 }
 
-#[tauri::command(async)]
-pub fn get_settings(db: State<'_, DbPool>) -> Result<AppSettings, String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-
-    Ok(AppSettings {
-        theme: read_setting(&conn, "theme", "system"),
-        language: read_setting(&conn, "language", "en"),
-        time_format: read_setting(&conn, "timeFormat", "24h"),
-        date_format: read_setting(&conn, "dateFormat", "BR"),
-        strict_mode_default: read_setting(&conn, "strictModeDefault", "false") == "true",
-    })
+fn get_settings_inner(conn: &rusqlite::Connection) -> AppSettings {
+    AppSettings {
+        theme: read_setting(conn, "theme", "system"),
+        language: read_setting(conn, "language", "en"),
+        time_format: read_setting(conn, "timeFormat", "24h"),
+        date_format: read_setting(conn, "dateFormat", "BR"),
+        strict_mode_default: read_setting(conn, "strictModeDefault", "false") == "true",
+        notifications_enabled: read_setting(conn, "notificationsEnabled", "true") == "true",
+    }
 }
 
-#[tauri::command(async)]
-pub fn update_settings(
-    db: State<'_, DbPool>,
-    settings: serde_json::Value,
+fn update_settings_inner(
+    conn: &rusqlite::Connection,
+    settings: &serde_json::Value,
 ) -> Result<AppSettings, String> {
-    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
-
     let mapping: &[(&str, &str)] = &[
         ("theme", "theme"),
         ("language", "language"),
         ("timeFormat", "timeFormat"),
         ("dateFormat", "dateFormat"),
         ("strictModeDefault", "strictModeDefault"),
+        ("notificationsEnabled", "notificationsEnabled"),
     ];
 
     for (json_key, db_key) in mapping {
@@ -55,14 +51,22 @@ pub fn update_settings(
         }
     }
 
-    // Return the updated settings
-    Ok(AppSettings {
-        theme: read_setting(&conn, "theme", "system"),
-        language: read_setting(&conn, "language", "en"),
-        time_format: read_setting(&conn, "timeFormat", "24h"),
-        date_format: read_setting(&conn, "dateFormat", "BR"),
-        strict_mode_default: read_setting(&conn, "strictModeDefault", "false") == "true",
-    })
+    Ok(get_settings_inner(conn))
+}
+
+#[tauri::command(async)]
+pub fn get_settings(db: State<'_, DbPool>) -> Result<AppSettings, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    Ok(get_settings_inner(&conn))
+}
+
+#[tauri::command(async)]
+pub fn update_settings(
+    db: State<'_, DbPool>,
+    settings: serde_json::Value,
+) -> Result<AppSettings, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    update_settings_inner(&conn, &settings)
 }
 
 #[tauri::command(async)]
@@ -141,4 +145,41 @@ pub fn wipe_all_data(db: State<'_, DbPool>) -> Result<bool, String> {
     .map_err(|e| format!("Wipe error: {}", e))?;
 
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::migrations;
+    use rusqlite::Connection;
+
+    fn setup() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(migrations::CREATE_TABLES).unwrap();
+        conn
+    }
+
+    #[test]
+    fn tc_set01_defaults_include_notifications_enabled() {
+        let conn = setup();
+        let s = get_settings_inner(&conn);
+        assert!(s.notifications_enabled);
+        assert_eq!(s.date_format, "BR");
+    }
+
+    #[test]
+    fn tc_set02_update_persists_only_given_keys() {
+        let conn = setup();
+        let s = update_settings_inner(&conn, &serde_json::json!({ "notificationsEnabled": false })).unwrap();
+        assert!(!s.notifications_enabled);
+        assert_eq!(s.theme, "system");
+        assert!(!get_settings_inner(&conn).notifications_enabled);
+    }
+
+    #[test]
+    fn tc_set03_unknown_keys_are_ignored() {
+        let conn = setup();
+        let s = update_settings_inner(&conn, &serde_json::json!({ "bogus": 1, "theme": "dark" })).unwrap();
+        assert_eq!(s.theme, "dark");
+    }
 }

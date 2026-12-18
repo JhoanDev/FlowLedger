@@ -1,6 +1,6 @@
 [package]
 name = "flowledger"
-version = "1.15.0"
+version = "1.16.0"
 description = "FlowLedger — Desktop productivity & time management app"
 authors = ["jhoanoliveira"]
 license = "MIT"
@@ -23,3 +23,4 @@ tauri-plugin-log = "2"
 rusqlite = { version = "0.39", features = ["bundled"] }
 chrono = { version = "0.4", features = ["serde"] }
 tauri-plugin-dialog = "2.7.1"
+tauri-plugin-notification = "2"

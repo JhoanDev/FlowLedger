@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { notify } from "@/lib/notify";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSessionTimer } from "@/hooks/use-session-timer";
@@ -432,6 +433,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       originalTitle.current = null;
     }
   }, [title]);
+
+  // Native notification when a Pomodoro focus/break ends (the window may be minimized).
+  const prevPhase = React.useRef(pomodoro.phase);
+  const notificationsOn = settings?.notificationsEnabled !== false;
+  React.useEffect(() => {
+    const prev = prevPhase.current;
+    prevPhase.current = pomodoro.phase;
+    // completed === 0 means a fresh start (phase reset), not a real transition.
+    if (prev === pomodoro.phase || !isPomodoro || !pomodoro.isActive || pomodoro.completedPomodoros === 0) return;
+    if (!notificationsOn) return;
+    if (pomodoro.phase === "WORK") notify(t("notify.breakOver"), t("notify.breakOverBody"));
+    else if (pomodoro.phase === "SHORT_BREAK") notify(t("notify.focusDone"), t("notify.shortBreakBody"));
+    else notify(t("notify.focusDone"), t("notify.longBreakBody"));
+  }, [pomodoro.phase, pomodoro.isActive, pomodoro.completedPomodoros, isPomodoro, notificationsOn, t]);
 
   // Strict mode: fullscreen while the timer runs.
   const strict = settings?.strictModeDefault;

@@ -212,4 +212,5 @@ export interface AppSettings {
   timeFormat: TimeFormatOption;
   dateFormat: DateFormatOption;
   strictModeDefault: boolean;
+  notificationsEnabled: boolean;
 }

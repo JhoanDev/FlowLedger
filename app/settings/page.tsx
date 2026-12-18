@@ -114,6 +114,7 @@ export default function SettingsPage() {
   const [showWipeDialog, setShowWipeDialog] = React.useState(false);
   const [savedPulse, setSavedPulse] = React.useState(0);
   const strictId = React.useId();
+  const notifId = React.useId();
 
   // Hide the "Saved" pill 1.8s after the latest change.
   React.useEffect(() => {
@@ -267,6 +268,19 @@ export default function SettingsPage() {
                 checked={!!settings?.strictModeDefault}
                 onCheckedChange={(v) => handleUpdate("strictModeDefault", v)}
                 aria-label={t("settings.strictMode")}
+              />
+            }
+          />
+          <Row
+            label={t("settings.notifications")}
+            description={t("settings.notificationsDesc")}
+            htmlFor={notifId}
+            control={
+              <Switch
+                id={notifId}
+                checked={settings?.notificationsEnabled !== false}
+                onCheckedChange={(v) => handleUpdate("notificationsEnabled", v)}
+                aria-label={t("settings.notifications")}
               />
             }
           />
