@@ -92,6 +92,17 @@ export interface DashboardStats {
   goalsTotal: number;
 }
 
+/** Edits a saved session (`tagIds` replaces its tags). */
+export interface UpdateSessionInput {
+  type: SessionType;
+  projectId: number | null;
+  tagIds: number[];
+  durationSeconds: number;
+  startedAt: string; // ISO 8601
+  rating: number | null;
+  notes: string;
+}
+
 export interface SessionReviewData {
   rating: number;
   notes: string;

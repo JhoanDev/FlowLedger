@@ -126,6 +126,76 @@ fn update_session_review_inner(
     Ok(())
 }
 
+/// Edits a COMPLETED session: type, project, tags, start, duration, rating and
+/// notes. `finished_at` is recomputed from the new start and duration.
+fn update_session_inner(
+    conn: &rusqlite::Connection,
+    session_id: i64,
+    input: &crate::models::session::UpdateSessionInput,
+) -> Result<Session, String> {
+    if input.session_type != "WORK" && input.session_type != "STUDY" {
+        return Err("Invalid session type".to_string());
+    }
+    if input.session_type == "WORK" && input.project_id.is_none() {
+        return Err("Project is required for WORK sessions".to_string());
+    }
+    if input.session_type == "STUDY" && input.tag_ids.is_empty() {
+        return Err("At least one tag is required for STUDY sessions".to_string());
+    }
+    if input.duration_seconds <= 0 {
+        return Err("Duration must be greater than zero".to_string());
+    }
+
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Transaction error: {}", e))?;
+
+    let affected = tx
+        .execute(
+            "UPDATE sessions
+             SET type = ?1,
+                 project_id = ?2,
+                 duration_seconds = ?3,
+                 started_at = ?4,
+                 finished_at = strftime('%Y-%m-%dT%H:%M:%fZ', ?4, '+' || ?3 || ' seconds'),
+                 rating = ?5,
+                 notes = ?6
+             WHERE id = ?7 AND status = 'COMPLETED'",
+            rusqlite::params![
+                input.session_type,
+                if input.session_type == "WORK" { input.project_id } else { None },
+                input.duration_seconds,
+                input.started_at,
+                input.rating,
+                input.notes,
+                session_id
+            ],
+        )
+        .map_err(|e| format!("Update error: {}", e))?;
+    if affected == 0 {
+        return Err(format!("Completed session {} not found", session_id));
+    }
+
+    tx.execute(
+        "DELETE FROM session_tags WHERE session_id = ?1",
+        rusqlite::params![session_id],
+    )
+    .map_err(|e| format!("Tag reset error: {}", e))?;
+    for tag_id in &input.tag_ids {
+        tx.execute(
+            "INSERT INTO session_tags (session_id, tag_id) VALUES (?1, ?2)",
+            rusqlite::params![session_id, tag_id],
+        )
+        .map_err(|e| format!("Tag link error: {}", e))?;
+    }
+    tx.commit().map_err(|e| format!("Commit error: {}", e))?;
+
+    let sql = format!("SELECT {} FROM sessions WHERE id = ?1", SESSION_COLUMNS);
+    let mut stmt = conn.prepare(&sql).map_err(|e| format!("Query error: {}", e))?;
+    stmt.query_row(rusqlite::params![session_id], row_to_session)
+        .map_err(|e| format!("Fetch error: {}", e))
+}
+
 fn delete_session_inner(conn: &rusqlite::Connection, session_id: i64) -> Result<(), String> {
     conn.execute(
         "DELETE FROM session_tags WHERE session_id = ?1",
@@ -356,6 +426,16 @@ pub fn save_session_review(
 ) -> Result<(), String> {
     let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
     update_session_review_inner(&conn, session_id, rating, &notes)
+}
+
+#[tauri::command(async)]
+pub fn update_session(
+    db: State<'_, DbPool>,
+    session_id: i64,
+    session: crate::models::session::UpdateSessionInput,
+) -> Result<Session, String> {
+    let conn = db.0.lock().map_err(|e| format!("Lock error: {}", e))?;
+    update_session_inner(&conn, session_id, &session)
 }
 
 #[tauri::command(async)]
@@ -1107,5 +1187,98 @@ mod tests {
         let conn = setup();
         let stats = get_today_stats_inner(&conn).unwrap();
         assert_eq!((stats.session_count, stats.total_seconds, stats.work_seconds, stats.study_seconds), (0, 0, 0, 0));
+    }
+
+    fn completed_session(conn: &Connection, project: i64) -> i64 {
+        conn.execute(
+            "INSERT INTO sessions (type, project_id, timer_mode, status, duration_seconds, started_at, finished_at, rating, notes)
+             VALUES ('WORK', ?1, 'PROGRESSIVE', 'COMPLETED', 600, '2024-01-01T10:00:00Z', '2024-01-01T10:10:00Z', 3, 'old')",
+            rusqlite::params![project],
+        )
+        .unwrap();
+        conn.last_insert_rowid()
+    }
+
+    fn edit(kind: &str, project: Option<i64>, tags: Vec<i64>) -> crate::models::session::UpdateSessionInput {
+        crate::models::session::UpdateSessionInput {
+            session_type: kind.to_string(),
+            project_id: project,
+            tag_ids: tags,
+            duration_seconds: 1800,
+            started_at: "2024-02-02T08:00:00Z".to_string(),
+            rating: Some(5),
+            notes: "new".to_string(),
+        }
+    }
+
+    #[test]
+    fn tc_s_upd01_updates_fields_and_recomputes_finish() {
+        let conn = setup();
+        let p1 = insert_project(&conn, "A");
+        let p2 = insert_project(&conn, "B");
+        let id = completed_session(&conn, p1);
+
+        let s = update_session_inner(&conn, id, &edit("WORK", Some(p2), vec![])).unwrap();
+
+        assert_eq!(s.project_id, Some(p2));
+        assert_eq!(s.duration_seconds, 1800);
+        assert_eq!(s.started_at, "2024-02-02T08:00:00Z");
+        assert_eq!(s.finished_at.as_deref(), Some("2024-02-02T08:30:00.000Z"));
+        assert_eq!(s.rating, Some(5));
+        assert_eq!(s.notes, "new");
+    }
+
+    #[test]
+    fn tc_s_upd02_work_to_study_swaps_project_for_tags() {
+        let conn = setup();
+        let p = insert_project(&conn, "A");
+        let t1 = insert_tag(&conn, "Rust");
+        let t2 = insert_tag(&conn, "SQL");
+        let id = completed_session(&conn, p);
+
+        let s = update_session_inner(&conn, id, &edit("STUDY", Some(p), vec![t1, t2])).unwrap();
+
+        assert_eq!(s.session_type, "STUDY");
+        assert_eq!(s.project_id, None, "study sessions keep no project");
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM session_tags WHERE session_id = ?1", rusqlite::params![id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+
+        update_session_inner(&conn, id, &edit("STUDY", None, vec![t2])).unwrap();
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM session_tags WHERE session_id = ?1", rusqlite::params![id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1, "tags are replaced, not appended");
+    }
+
+    #[test]
+    fn tc_s_upd03_validation_errors() {
+        let conn = setup();
+        let p = insert_project(&conn, "A");
+        let id = completed_session(&conn, p);
+
+        assert!(update_session_inner(&conn, id, &edit("WORK", None, vec![])).is_err());
+        assert!(update_session_inner(&conn, id, &edit("STUDY", None, vec![])).is_err());
+        assert!(update_session_inner(&conn, id, &edit("OTHER", Some(p), vec![])).is_err());
+        let mut zero = edit("WORK", Some(p), vec![]);
+        zero.duration_seconds = 0;
+        assert!(update_session_inner(&conn, id, &zero).is_err());
+    }
+
+    #[test]
+    fn tc_s_upd04_only_completed_sessions_can_be_edited() {
+        let conn = setup();
+        let p = insert_project(&conn, "A");
+        assert!(update_session_inner(&conn, 9999, &edit("WORK", Some(p), vec![])).is_err());
+
+        conn.execute(
+            "INSERT INTO sessions (type, project_id, timer_mode, status, duration_seconds, started_at)
+             VALUES ('WORK', ?1, 'PROGRESSIVE', 'ACTIVE', 0, '2024-01-01T10:00:00Z')",
+            rusqlite::params![p],
+        )
+        .unwrap();
+        let active = conn.last_insert_rowid();
+        assert!(update_session_inner(&conn, active, &edit("WORK", Some(p), vec![])).is_err());
     }
 }

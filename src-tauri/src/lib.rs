@@ -39,6 +39,7 @@ pub fn run() {
             // Sessions
             commands::sessions::save_session,
             commands::sessions::save_session_review,
+            commands::sessions::update_session,
             commands::sessions::get_session,
             commands::sessions::save_manual_session,
             commands::sessions::get_today_stats,

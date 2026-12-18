@@ -5,6 +5,7 @@ import type {
   SessionReviewData,
   SessionWithRelations,
   TodayStats,
+  UpdateSessionInput,
 } from "@/types";
 import { invokeTauri, isTauri } from "@/services/tauri";
 import { mockSessions, mockSessionTags } from "@/mocks/sessions";
@@ -90,6 +91,28 @@ export async function saveManualSession(
     mockSessionTags.push({ sessionId: newSession.id, tagId });
   }
   return newSession;
+}
+
+export async function updateSession(sessionId: number, input: UpdateSessionInput): Promise<Session> {
+  if (isTauri()) return invokeTauri<Session>("update_session", { sessionId, session: input });
+
+  await new Promise((r) => setTimeout(r, SIMULATED_DELAY));
+  const session = mockSessions.find((s) => s.id === sessionId);
+  if (!session) throw new Error(`Session ${sessionId} not found`);
+  Object.assign(session, {
+    type: input.type,
+    projectId: input.type === "WORK" ? input.projectId : null,
+    durationSeconds: input.durationSeconds,
+    startedAt: input.startedAt,
+    finishedAt: new Date(new Date(input.startedAt).getTime() + input.durationSeconds * 1000).toISOString(),
+    rating: input.rating,
+    notes: input.notes,
+  });
+  for (let i = mockSessionTags.length - 1; i >= 0; i--) {
+    if (mockSessionTags[i].sessionId === sessionId) mockSessionTags.splice(i, 1);
+  }
+  for (const tagId of input.tagIds) mockSessionTags.push({ sessionId, tagId });
+  return { ...session };
 }
 
 export async function deleteSession(sessionId: number): Promise<void> {

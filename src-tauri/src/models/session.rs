@@ -34,6 +34,20 @@ pub struct SaveSessionInput {
     pub notes: String,
 }
 
+/// Edits a saved (COMPLETED) session. `tag_ids` replaces the session's tags.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSessionInput {
+    #[serde(rename = "type")]
+    pub session_type: String,
+    pub project_id: Option<i64>,
+    pub tag_ids: Vec<i64>,
+    pub duration_seconds: i64,
+    pub started_at: String,
+    pub rating: Option<i64>,
+    pub notes: String,
+}
+
 /// Closes an open (ACTIVE/PAUSED) session after the review step.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

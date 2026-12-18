@@ -5,7 +5,7 @@ import { BookOpen, Briefcase, Clock, Pencil, Repeat, Star, Trash2 } from "lucide
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { DeleteSessionDialog } from "@/components/ui/delete-session-dialog";
-import { EditSessionReviewDialog } from "@/components/ui/edit-session-review-dialog";
+import { EditSessionDialog } from "@/components/ui/edit-session-dialog";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
@@ -195,8 +195,8 @@ function EditButton({ onClick, className }: { onClick: () => void; className?: s
     <button
       type="button"
       onClick={onClick}
-      aria-label={t("session.editReview")}
-      title={t("session.editReview")}
+      aria-label={t("session.editSession")}
+      title={t("session.editSession")}
       className={cn(
         "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground",
         "opacity-0 transition-[opacity,background-color,color] duration-150 group-hover:opacity-100 focus-visible:opacity-100",
@@ -250,10 +250,8 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
   );
 
   const editDialog = editOpen && onDeleted && (
-    <EditSessionReviewDialog
-      sessionId={activity.id}
-      initialRating={activity.rating}
-      initialNotes={activity.notes}
+    <EditSessionDialog
+      activity={activity}
       open
       onOpenChange={setEditOpen}
       onSaved={onDeleted}
