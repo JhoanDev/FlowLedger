@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "flowledger"
-version = "1.25.3"
+version = "1.25.4"
 dependencies = [
  "chrono",
  "log",
