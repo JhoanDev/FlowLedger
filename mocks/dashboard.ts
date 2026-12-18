@@ -103,6 +103,8 @@ export function getMockActivities(): ActivityEntry[] {
       startedAt: s.startedAt,
       rating: s.rating,
       notes: s.notes,
+      timerMode: s.timerMode,
+      plannedDurationSeconds: s.plannedDurationSeconds,
     }));
 }
 
@@ -122,6 +124,8 @@ export function getMockActivitiesByDate(date: string): ActivityEntry[] {
       startedAt: s.startedAt,
       rating: s.rating,
       notes: s.notes,
+      timerMode: s.timerMode,
+      plannedDurationSeconds: s.plannedDurationSeconds,
     }));
 }
 
@@ -140,6 +144,8 @@ export function getMockActivitiesByProject(projectId: number): ActivityEntry[] {
       startedAt: s.startedAt,
       rating: s.rating,
       notes: s.notes,
+      timerMode: s.timerMode,
+      plannedDurationSeconds: s.plannedDurationSeconds,
     }));
 }
 
@@ -161,6 +167,8 @@ export function getMockActivitiesByTag(tagId: number): ActivityEntry[] {
       startedAt: s.startedAt,
       rating: s.rating,
       notes: s.notes,
+      timerMode: s.timerMode,
+      plannedDurationSeconds: s.plannedDurationSeconds,
     }));
 }
 

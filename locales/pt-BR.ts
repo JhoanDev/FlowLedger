@@ -47,6 +47,7 @@ const ptBR = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
+    repeatLast: "Repetir Última Sessão",
     openInLogbook: "Abrir no diário",
     openProjects: "Abrir projetos",
     openTags: "Abrir tags",
@@ -147,6 +148,7 @@ const ptBR = {
     recoveryResume: "Retomar",
     recoveryReview: "Concluir e avaliar",
     recoveryPomodoroNote: "Sessões Pomodoro não podem ser retomadas: conclua ou descarte.",
+    repeat: "Repetir sessão",
     deleteSession: "Excluir Sessão",
     deleteSessionConfirm: "Esta sessão será excluída permanentemente. Esta ação não pode ser desfeita.",
     sessionDeleted: "Sessão excluída",

@@ -77,6 +77,8 @@ export interface ActivityEntry {
   startedAt: string;
   rating: number | null;
   notes: string;
+  timerMode: TimerMode;
+  plannedDurationSeconds: number | null;
 }
 
 export interface DashboardStats {

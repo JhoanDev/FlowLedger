@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BookOpen, Briefcase, Clock, Star, Trash2 } from "lucide-react";
+import { BookOpen, Briefcase, Clock, Repeat, Star, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { DeleteSessionDialog } from "@/components/ui/delete-session-dialog";
@@ -9,6 +9,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { useNow } from "@/hooks/use-now";
 import { useAppNavigate } from "@/hooks/use-app-navigate";
 import { usePendingSessionDeletes } from "@/lib/pending-session-deletes";
+import { repeatIntent } from "@/lib/repeat-session";
 import type { ActivityEntry } from "@/types";
 
 /* ─── Small building blocks ─────────────────────────────────────── */
@@ -167,6 +168,26 @@ function useLabels(activity: ActivityEntry) {
   return { typeLabel, primary, chips };
 }
 
+function RepeatButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={t("session.repeat")}
+      title={t("session.repeat")}
+      className={cn(
+        "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground",
+        "opacity-0 transition-[opacity,background-color,color] duration-150 group-hover:opacity-100 focus-visible:opacity-100",
+        "hover:bg-accent hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
+    >
+      <Repeat className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
 function DeleteButton({ onClick, className }: { onClick: () => void; className?: string }) {
   const { t } = useTranslation();
   return (
@@ -194,6 +215,8 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const { primary, chips } = useLabels(activity);
   const pendingDeletes = usePendingSessionDeletes();
+  const navigate = useAppNavigate();
+  const repeat = () => navigate(repeatIntent(activity));
 
   const dialog = (
     <DeleteSessionDialog
@@ -247,6 +270,7 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
             <span className="text-sm font-medium tabular-nums text-foreground">{fmt.duration(activity.durationSeconds)}</span>
             <span className="text-[11px] text-muted-foreground">{now ? fmt.relativeDate(activity.startedAt, now) : ""}</span>
           </div>
+          <RepeatButton onClick={repeat} />
           {onDeleted && <DeleteButton onClick={() => setConfirmOpen(true)} />}
         </div>
         </div>
@@ -283,6 +307,7 @@ export function SessionItem({ activity, variant = "compact", showDate = false, o
               <RatingStars rating={activity.rating} />
             </div>
           </div>
+          <RepeatButton onClick={repeat} className="-mt-1" />
           {onDeleted && <DeleteButton onClick={() => setConfirmOpen(true)} className="-mr-1 -mt-1" />}
         </header>
         <div className="mt-3 border-l-2 border-border pl-3">

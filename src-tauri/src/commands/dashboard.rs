@@ -41,7 +41,8 @@ fn query_activities(
     };
     let sql = format!(
         "SELECT s.id, s.type, p.name, p.color,
-                s.duration_seconds, s.started_at, s.rating, s.notes, s.project_id
+                s.duration_seconds, s.started_at, s.rating, s.notes, s.project_id,
+                s.timer_mode, s.planned_duration_seconds
          FROM sessions s
          LEFT JOIN projects p ON s.project_id = p.id
          WHERE s.status = 'COMPLETED' {}
@@ -64,13 +65,15 @@ fn query_activities(
                 row.get::<_, Option<i64>>(6)?,
                 row.get::<_, String>(7)?,
                 row.get::<_, Option<i64>>(8)?,
+                row.get::<_, String>(9)?,
+                row.get::<_, Option<i64>>(10)?,
             ))
         })
         .map_err(|e| format!("Query error: {}", e))?;
 
     let mut entries = Vec::new();
     for row in rows {
-        let (id, entry_type, project_name, project_color, duration, started_at, rating, notes, project_id) =
+        let (id, entry_type, project_name, project_color, duration, started_at, rating, notes, project_id, timer_mode, planned_duration_seconds) =
             row.map_err(|e| format!("Row error: {}", e))?;
 
         let tags = fetch_tags_for_session(conn, id);
@@ -86,6 +89,8 @@ fn query_activities(
             started_at,
             rating,
             notes,
+            timer_mode,
+            planned_duration_seconds,
         });
     }
 
@@ -219,6 +224,20 @@ mod tests {
         let entries = query_activities(&conn, "", &[], None).unwrap();
         assert_eq!(entries[0].project_id, Some(project));
         assert_eq!(entries[0].project_name.as_deref(), Some("App"));
+    }
+
+    #[test]
+    fn timer_mode_and_planned_duration_are_returned_for_repeating() {
+        let conn = setup();
+        conn.execute(
+            "INSERT INTO sessions (type, timer_mode, status, planned_duration_seconds, duration_seconds, started_at)
+             VALUES ('STUDY', 'POMODORO', 'COMPLETED', 1500, 1500, '2024-01-01T10:00:00')",
+            [],
+        )
+        .unwrap();
+        let entries = query_activities(&conn, "", &[], None).unwrap();
+        assert_eq!(entries[0].timer_mode, "POMODORO");
+        assert_eq!(entries[0].planned_duration_seconds, Some(1500));
     }
 
     #[test]

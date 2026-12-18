@@ -47,6 +47,7 @@ const en = {
 
   // ─── Dashboard ───────────────────────────────────────────────
   dashboard: {
+    repeatLast: "Repeat Last Session",
     openInLogbook: "Open in logbook",
     openProjects: "Open projects",
     openTags: "Open tags",
@@ -147,6 +148,7 @@ const en = {
     recoveryResume: "Resume",
     recoveryReview: "Finish and rate",
     recoveryPomodoroNote: "Pomodoro sessions can't be resumed: finish or discard it.",
+    repeat: "Repeat session",
     deleteSession: "Delete Session",
     deleteSessionConfirm: "This session will be permanently deleted. This action cannot be undone.",
     sessionDeleted: "Session deleted",

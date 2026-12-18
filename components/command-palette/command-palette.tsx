@@ -10,6 +10,7 @@ import {
   Command,
   Flame,
   CalendarDays,
+  Repeat,
   Folder,
   GraduationCap,
   LayoutDashboard,
@@ -33,6 +34,8 @@ import { useAsync } from "@/hooks/use-async";
 import { useFormatters } from "@/hooks/use-formatters";
 import { getProjects } from "@/services/projects";
 import { getTags } from "@/services/tags";
+import { getRecentActivities } from "@/services/dashboard";
+import { repeatIntent } from "@/lib/repeat-session";
 import { formatLongDate, parseLocalDate } from "@/lib/format";
 import { parsePaletteDate } from "@/lib/palette-date";
 import type { SessionPreset } from "@/lib/navigation-intent";
@@ -99,11 +102,11 @@ export function CommandPalette() {
 
   const { locale } = useFormatters();
 
-  // Projects and tags are fetched each time the palette opens.
+  // Projects, tags and the last session are fetched each time the palette opens.
   const entities = useAsync(async () => {
     if (!isOpen) return null;
-    const [projects, tags] = await Promise.all([getProjects(), getTags()]);
-    return { projects, tags };
+    const [projects, tags, recent] = await Promise.all([getProjects(), getTags(), getRecentActivities()]);
+    return { projects, tags, lastSession: recent[0] ?? null };
   }, [isOpen]);
 
   const navigate = useAppNavigate();
@@ -115,6 +118,7 @@ export function CommandPalette() {
     [close, router]
   );
 
+  const lastSession = entities.data?.lastSession ?? null;
   const commands: CommandItem[] = React.useMemo(() => {
     const startSession = (preset: SessionPreset) => () => {
       close();
@@ -130,6 +134,20 @@ export function CommandPalette() {
       { id: "start-work", group: "actions", label: t("commandPalette.startWork"), icon: Play, action: startSession({ panel: "config", type: "WORK" }) },
       { id: "start-study", group: "actions", label: t("commandPalette.startStudy"), icon: GraduationCap, action: startSession({ panel: "config", type: "STUDY" }) },
       { id: "log-past", group: "actions", label: t("commandPalette.logPast"), icon: ClipboardList, action: startSession({ panel: "manual" }) },
+      ...(lastSession
+        ? [
+            {
+              id: "repeat-last",
+              group: "actions" as const,
+              label: t("commandPalette.repeatLast"),
+              icon: Repeat,
+              action: () => {
+                close();
+                navigate(repeatIntent(lastSession));
+              },
+            },
+          ]
+        : []),
       {
         id: "toggle-theme",
         group: "actions",
@@ -145,7 +163,7 @@ export function CommandPalette() {
     ];
     // settings?.theme re-evaluates the theme icon.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, go, navigate, updateSetting, close, toast, settings?.theme]);
+  }, [t, go, navigate, updateSetting, close, toast, settings?.theme, lastSession]);
 
   const dateFormat = settings?.dateFormat ?? "BR";
 
